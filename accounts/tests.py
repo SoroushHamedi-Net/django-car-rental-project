@@ -3,6 +3,7 @@ from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory, TestCase
 from django.urls import resolve, reverse
+from .forms import ProfileUpdateForm, UserRegistrationForm, normalize_digits
 from .models import CustomUser
 from .views import profile_view, register_view
 
@@ -16,7 +17,7 @@ class AccountsAuthTests(TestCase):
             'last_name': 'رضایی',
             'email': 'ali@example.com',
             'phone_number': '09120001122',
-            'national_code': '0012345678',
+            'national_code': '0012345679',
             'password1': 'StrongPass123!',
             'password2': 'StrongPass123!',
         }
@@ -121,3 +122,66 @@ class AccountsAuthTests(TestCase):
         self.assertEqual(bad_resp.status_code, 200)
         user.refresh_from_db()
         self.assertEqual(user.phone_number, '09120005544')
+
+    def test_persian_and_arabic_digits_normalize_and_prevent_duplicate_phones(self):
+        self.assertEqual(normalize_digits('۰۹۱۲۳۴۵۶۷۸۹'), '09123456789')
+        self.assertEqual(normalize_digits('٠٩١٢٣٤٥٦٧٨٩'), '09123456789')
+
+        CustomUser.objects.create_user(
+            username='ascii_phone_user',
+            password='StrongPass123!',
+            phone_number='09123456789',
+        )
+
+        # شماره تکراری با ارقام فارسی نباید بتواند یکتایی شماره را دور بزند
+        dup_form = UserRegistrationForm(data={
+            **self.user_data,
+            'username': 'persian_dup_user',
+            'phone_number': '۰۹۱۲۳۴۵۶۷۸۹',
+        })
+        self.assertFalse(dup_form.is_valid())
+        self.assertIn('phone_number', dup_form.errors)
+
+        # شماره جدید با ارقام فارسی باید به ASCII نرمال و ذخیره شود
+        valid_form = UserRegistrationForm(data={
+            **self.user_data,
+            'username': 'persian_valid_user',
+            'phone_number': '۰۹۱۲۸۸۸۷۷۶۶',
+            'national_code': '۰۰۱۲۳۴۵۶۷۹',
+        })
+        self.assertTrue(valid_form.is_valid(), valid_form.errors)
+        created_user = valid_form.save()
+        self.assertEqual(created_user.phone_number, '09128887766')
+        self.assertEqual(created_user.national_code, '0012345679')
+
+    def test_national_code_checksum_and_identical_digits_validation(self):
+        # ارقام تکراری (مثل 1111111111) و رقم کنترل اشتباه باید رد شوند
+        for bad_code in ('1111111111', '۰۰۰۰۰۰۰۰۰۰', '0012345678', '1234567890'):
+            form = UserRegistrationForm(data={
+                **self.user_data,
+                'username': f'user_{bad_code}',
+                'phone_number': '09127776655',
+                'national_code': bad_code,
+            })
+            self.assertFalse(form.is_valid(), f'Expected {bad_code} to be rejected')
+            self.assertIn('national_code', form.errors)
+
+        # در ویرایش پروفایل هم کد ملی معتبر با ارقام فارسی نرمال می‌شود
+        user = CustomUser.objects.create_user(
+            username='prof_norm',
+            password='StrongPass123!',
+            phone_number='09126665544',
+        )
+        prof_form = ProfileUpdateForm(
+            data={
+                'first_name': 'رضا',
+                'last_name': 'کریمی',
+                'email': 'reza@example.com',
+                'phone_number': '۰۹۱۲۶۶۶۵۵۴۴',
+                'national_code': '۰۰۱۲۳۴۵۶۷۹',
+            },
+            instance=user,
+        )
+        self.assertTrue(prof_form.is_valid(), prof_form.errors)
+        self.assertEqual(prof_form.cleaned_data['phone_number'], '09126665544')
+        self.assertEqual(prof_form.cleaned_data['national_code'], '0012345679')

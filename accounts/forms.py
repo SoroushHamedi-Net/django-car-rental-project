@@ -1,16 +1,30 @@
+import re
 from django import forms
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.core.exceptions import ValidationError
 from .models import CustomUser
 
 
+_DIGIT_TRANSLATION_TABLE = str.maketrans(
+    '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩',
+    '01234567890123456789',
+)
+
+
+def normalize_digits(value):
+    """تبدیل ارقام فارسی و عربی به ارقام استاندارد انگلیسی (ASCII)."""
+    if value is None:
+        return value
+    return str(value).translate(_DIGIT_TRANSLATION_TABLE)
+
+
 def _validate_phone_number(phone, exclude_pk=None):
-    """اعتبارسنجی مشترک فرمت و یکتایی شماره تماس."""
+    """اعتبارسنجی مشترک فرمت و یکتایی شماره تماس همراه با نرمال‌سازی ارقام."""
     if not phone:
         return phone
-    phone = phone.strip()
-    if not phone.isdigit() or len(phone) < 10 or len(phone) > 15:
-        raise ValidationError('شماره تماس معتبر نیست (باید عددی بین ۱۰ تا ۱۵ رقم باشد).')
+    phone = normalize_digits(phone).strip()
+    if not re.fullmatch(r'09\d{9}', phone, re.ASCII):
+        raise ValidationError('شماره تماس معتبر نیست (باید ۱۱ رقم بوده و با 09 شروع شود).')
     qs = CustomUser.objects.filter(phone_number=phone)
     if exclude_pk is not None:
         qs = qs.exclude(pk=exclude_pk)
@@ -20,12 +34,21 @@ def _validate_phone_number(phone, exclude_pk=None):
 
 
 def _validate_national_code(code):
-    """اعتبارسنجی مشترک فرمت ۱۰ رقمی کد ملی."""
+    """اعتبارسنجی مشترک فرمت ۱۰ رقمی و الگوریتم کنترلی کد ملی ایران."""
     if not code:
         return None
-    code = code.strip()
-    if not code.isdigit() or len(code) != 10:
+    code = normalize_digits(code).strip()
+    if not code:
+        return None
+    if not re.fullmatch(r'\d{10}', code, re.ASCII):
         raise ValidationError('کد ملی باید دقیقاً ۱۰ رقم عددی باشد.')
+    if len(set(code)) == 1:
+        raise ValidationError('کد ملی وارد شده معتبر نیست.')
+    check = int(code[9])
+    total = sum(int(code[i]) * (10 - i) for i in range(9))
+    remainder = total % 11
+    if not ((remainder < 2 and check == remainder) or (remainder >= 2 and check == 11 - remainder)):
+        raise ValidationError('کد ملی وارد شده معتبر نیست.')
     return code
 
 
@@ -54,7 +77,7 @@ class UserRegistrationForm(UserCreationForm):
         max_length=15,
         required=True,
         label='شماره همراه',
-        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': '۰۹۱۲۳۴۵۶۷۸۹', 'dir': 'ltr'})
+        widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': '09123456789', 'dir': 'ltr'})
     )
     national_code = forms.CharField(
         max_length=10,
@@ -124,8 +147,8 @@ class ProfileUpdateForm(forms.ModelForm):
             'first_name': forms.TextInput(attrs={'class': 'form-control'}),
             'last_name': forms.TextInput(attrs={'class': 'form-control'}),
             'email': forms.EmailInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
-            'phone_number': forms.TextInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
-            'national_code': forms.TextInput(attrs={'class': 'form-control', 'dir': 'ltr'}),
+            'phone_number': forms.TextInput(attrs={'class': 'form-control', 'placeholder': '09123456789', 'dir': 'ltr'}),
+            'national_code': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'کد ملی ۱۰ رقمی (اختیاری)', 'dir': 'ltr'}),
         }
         labels = {
             'first_name': 'نام',
