@@ -1,6 +1,8 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.db.models import Count, Q
+from django.views.decorators.http import require_POST
+from accounts.decorators import manager_required
 from .models import Car, CarBrand
 from .forms import CarForm, CarStatusUpdateForm, CarSearchFilterForm, BrandForm
 from rentals.models import RentalContract
@@ -26,18 +28,18 @@ def car_list_view(request):
             cars = cars.filter(brand=brand)
         if model_query:
             cars = cars.filter(model_name__icontains=model_query)
-        if max_price:
+        if max_price is not None:
             cars = cars.filter(daily_price__lte=max_price)
         if capacity:
             cars = cars.filter(capacity__gte=capacity)
         if start_date and end_date:
-            # حذف خودروهایی که در این بازه قرارداد معلق یا تایید شده دارند
-            overlapping_car_ids = RentalContract.objects.filter(
-                status__in=['PENDING', 'APPROVED'],
-                start_date__lte=end_date,
-                end_date__gte=start_date
-            ).values_list('car_id', flat=True)
-            cars = cars.exclude(id__in=overlapping_car_ids)
+            # حذف خودروهای در دست تعمیر و دارای تداخل رزرو در بازه انتخابی
+            overlapping_car_ids = (
+                RentalContract.objects.active_blocking()
+                .overlapping_dates(start_date, end_date)
+                .values_list('car_id', flat=True)
+            )
+            cars = cars.exclude(status='MAINTENANCE').exclude(id__in=overlapping_car_ids)
 
     context = {
         'cars': cars,
@@ -63,22 +65,18 @@ def car_detail_view(request, pk):
     return render(request, 'fleet/car_detail.html', context)
 
 
-@login_required
+@manager_required(redirect_to='fleet:car_list', error_message='دسترسی غیرمجاز: این بخش مخصوص مدیران سامانه است.')
 def manager_car_list_view(request):
     """
     پنل مدیریت ناوگان برای مدیر سامانه.
     """
-    if not request.user.is_manager:
-        messages.error(request, 'دسترسی غیرمجاز: این بخش مخصوص مدیران سامانه است.')
-        return redirect('fleet:car_list')
-
     cars = Car.objects.select_related('brand').all()
-    stats = {
-        'total': cars.count(),
-        'available': cars.filter(status='AVAILABLE').count(),
-        'maintenance': cars.filter(status='MAINTENANCE').count(),
-        'rented': cars.filter(status='RENTED').count(),
-    }
+    stats = cars.aggregate(
+        total=Count('id'),
+        available=Count('id', filter=Q(status='AVAILABLE')),
+        maintenance=Count('id', filter=Q(status='MAINTENANCE')),
+        rented=Count('id', filter=Q(status='RENTED')),
+    )
 
     context = {
         'cars': cars,
@@ -87,15 +85,11 @@ def manager_car_list_view(request):
     return render(request, 'fleet/manager_car_list.html', context)
 
 
-@login_required
+@manager_required(redirect_to='fleet:car_list', error_message='دسترسی غیرمجاز: تنها مدیران مجاز به تعریف خودرو هستند.')
 def car_create_view(request):
     """
     نمای افزودن خودرو جدید به ناوگان توسط مدیر سامانه.
     """
-    if not request.user.is_manager:
-        messages.error(request, 'دسترسی غیرمجاز: تنها مدیران مجاز به تعریف خودرو هستند.')
-        return redirect('fleet:car_list')
-
     if request.method == 'POST':
         form = CarForm(request.POST, request.FILES)
         if form.is_valid():
@@ -112,15 +106,11 @@ def car_create_view(request):
     return render(request, 'fleet/car_form.html', {'form': form, 'title': 'افزودن خودرو جدید به ناوگان'})
 
 
-@login_required
+@manager_required(redirect_to='fleet:car_list', error_message='دسترسی غیرمجاز: تنها مدیران مجاز به ویرایش خودرو هستند.')
 def car_update_view(request, pk):
     """
     نمای ویرایش اطلاعات خودرو توسط مدیر سامانه.
     """
-    if not request.user.is_manager:
-        messages.error(request, 'دسترسی غیرمجاز: تنها مدیران مجاز به ویرایش خودرو هستند.')
-        return redirect('fleet:car_list')
-
     car = get_object_or_404(Car, pk=pk)
 
     if request.method == 'POST':
@@ -137,38 +127,29 @@ def car_update_view(request, pk):
     return render(request, 'fleet/car_form.html', {'form': form, 'title': f'ویرایش خودرو {car.model_name}', 'car': car})
 
 
-@login_required
+@manager_required(redirect_to='fleet:car_list', error_message='دسترسی غیرمجاز.')
+@require_POST
 def car_status_change_view(request, pk):
     """
     تغییر سریع وضعیت خودرو توسط مدیر.
     """
-    if not request.user.is_manager:
-        messages.error(request, 'دسترسی غیرمجاز.')
-        return redirect('fleet:car_list')
-
     car = get_object_or_404(Car, pk=pk)
+    form = CarStatusUpdateForm(request.POST, instance=car)
 
-    if request.method == 'POST':
-        new_status = request.POST.get('status')
-        if new_status in dict(Car.STATUS_CHOICES):
-            car.status = new_status
-            car.save()
-            messages.success(request, f'وضعیت خودرو به «{car.get_status_display()}» تغییر یافت.')
-        else:
-            messages.error(request, 'وضعیت نامعتبر ارسال شده است.')
+    if form.is_valid():
+        updated_car = form.save()
+        messages.success(request, f'وضعیت خودرو به «{updated_car.get_status_display()}» تغییر یافت.')
+    else:
+        messages.error(request, 'وضعیت نامعتبر ارسال شده است.')
 
     return redirect('fleet:manager_car_list')
 
 
-@login_required
+@manager_required(redirect_to='fleet:car_list', error_message='دسترسی غیرمجاز.')
 def brand_create_view(request):
     """
     نمای افزودن برند جدید خودرو توسط مدیر.
     """
-    if not request.user.is_manager:
-        messages.error(request, 'دسترسی غیرمجاز.')
-        return redirect('fleet:car_list')
-
     if request.method == 'POST':
         form = BrandForm(request.POST, request.FILES)
         if form.is_valid():

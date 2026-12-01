@@ -25,6 +25,13 @@
                     <i class="bi bi-funnel-fill text-primary"></i> فیلتر پیشرفته
                 </h5>
                 <form method="get">
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger small py-2">
+                            {% for error in form.non_field_errors %}
+                                <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
                     <div class="mb-3">
                         <label class="form-label small fw-bold">{{ form.brand.label }}</label>
                         {{ form.brand }}
@@ -36,18 +43,22 @@
                     <div class="mb-3">
                         <label class="form-label small fw-bold">{{ form.max_price.label }}</label>
                         {{ form.max_price }}
+                        {% if form.max_price.errors %}<div class="text-danger small mt-1">{{ form.max_price.errors.0 }}</div>{% endif %}
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-bold">{{ form.capacity.label }}</label>
                         {{ form.capacity }}
+                        {% if form.capacity.errors %}<div class="text-danger small mt-1">{{ form.capacity.errors.0 }}</div>{% endif %}
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-bold">{{ form.start_date.label }}</label>
                         {{ form.start_date }}
+                        {% if form.start_date.errors %}<div class="text-danger small mt-1">{{ form.start_date.errors.0 }}</div>{% endif %}
                     </div>
                     <div class="mb-3">
                         <label class="form-label small fw-bold">{{ form.end_date.label }}</label>
                         {{ form.end_date }}
+                        {% if form.end_date.errors %}<div class="text-danger small mt-1">{{ form.end_date.errors.0 }}</div>{% endif %}
                     </div>
 
                     <div class="d-grid gap-2 mt-4">

@@ -3,8 +3,9 @@
 {% block title %}{{ car.brand.name }} {{ car.model_name }}{% endblock %}
 
 {% block extra_css %}
-<!-- Leaflet CSS for Map -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+<!-- Leaflet CSS for Map (Non-blocking with fallback) -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" media="print" onload="this.media='all';" onerror="_loadFallbackCss(this,'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css')" />
+<noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" /></noscript>
 <style>
     #pickup-map {
         height: 280px;
@@ -132,10 +133,23 @@
                     </div>
                 </div>
 
-                {% if car.status == 'AVAILABLE' %}
+                {% if car.status != 'MAINTENANCE' %}
+                    {% if car.status == 'RENTED' %}
+                        <div class="alert alert-warning small py-2 mb-3">
+                            <i class="bi bi-calendar-event me-1"></i> این خودرو در حال حاضر در اجاره است، اما می‌توانید برای تاریخ‌های آزاد آینده درخواست رزرو ثبت کنید.
+                        </div>
+                    {% endif %}
                     {% if user.is_authenticated %}
                         <form method="post" action="{% url 'rentals:create_request' car.pk %}">
                             {% csrf_token %}
+
+                            {% if rental_form.non_field_errors %}
+                                <div class="alert alert-danger small py-2">
+                                    {% for error in rental_form.non_field_errors %}
+                                        <div>{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
                             
                             <div class="mb-3">
                                 <label class="form-label small fw-bold">{{ rental_form.start_date.label }} <span class="text-danger">*</span></label>
@@ -185,10 +199,15 @@
 {% endblock %}
 
 {% block extra_js %}
-<!-- Leaflet JS for Map rendering -->
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<!-- Leaflet JS for Map rendering (Non-blocking with fallback) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer onerror="_loadFallbackJs('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', initPickupMap)"></script>
 <script>
-    document.addEventListener("DOMContentLoaded", function() {
+    function initPickupMap() {
+        if (typeof L === 'undefined') return;
+        var mapEl = document.getElementById('pickup-map');
+        if (!mapEl || mapEl.dataset.mapInit) return;
+        mapEl.dataset.mapInit = '1';
+
         var lat = {{ car.latitude|default:35.6892 }};
         var lng = {{ car.longitude|default:51.3890 }};
         
@@ -199,7 +218,16 @@
         }).addTo(map);
         
         var marker = L.marker([lat, lng]).addTo(map);
-        marker.bindPopup("<b>محل تحویل {{ car.model_name }}</b><br>{{ car.pickup_address }}").openPopup();
-    });
+        var popupWrap = document.createElement('div');
+        var popupTitle = document.createElement('b');
+        popupTitle.textContent = "محل تحویل {{ car.model_name|escapejs }}";
+        var popupAddr = document.createElement('span');
+        popupAddr.textContent = "{{ car.pickup_address|escapejs }}";
+        popupWrap.appendChild(popupTitle);
+        popupWrap.appendChild(document.createElement('br'));
+        popupWrap.appendChild(popupAddr);
+        marker.bindPopup(popupWrap).openPopup();
+    }
+    document.addEventListener("DOMContentLoaded", initPickupMap);
 </script>
 {% endblock %}

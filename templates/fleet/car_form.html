@@ -3,8 +3,9 @@
 {% block title %}{{ title }}{% endblock %}
 
 {% block extra_css %}
-<!-- Leaflet CSS for coordinate picker -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+<!-- Leaflet CSS for coordinate picker (Non-blocking with fallback) -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" media="print" onload="this.media='all';" onerror="_loadFallbackCss(this,'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css')" />
+<noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" /></noscript>
 <style>
     #map-picker {
         height: 250px;
@@ -129,9 +130,14 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer onerror="_loadFallbackJs('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', initMapPicker)"></script>
 <script>
-    document.addEventListener("DOMContentLoaded", function() {
+    function initMapPicker() {
+        if (typeof L === 'undefined') return;
+        var mapEl = document.getElementById('map-picker');
+        if (!mapEl || mapEl.dataset.mapInit) return;
+        mapEl.dataset.mapInit = '1';
+
         var latInput = document.getElementById('id_latitude');
         var lngInput = document.getElementById('id_longitude');
 
@@ -159,6 +165,7 @@
         marker.on('dragend', function(e) {
             updateInputs(marker.getLatLng());
         });
-    });
+    }
+    document.addEventListener("DOMContentLoaded", initMapPicker);
 </script>
 {% endblock %}
