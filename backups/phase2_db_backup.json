@@ -1,620 +1,49 @@
 [
 {
-  "model": "contenttypes.contenttype",
+  "model": "sessions.session",
+  "pk": "otnyp3yfimroqizl0691d1j7d280ucy3",
   "fields": {
-    "app_label": "admin",
-    "model": "logentry"
+    "session_data": ".eJxljssKwjAQAP9lz1swQaL2V0SWNVkxEGPdrI9S-u9S7M3jzFxmgsLNqAlrvNIlFxNt0E9wVq4JegCE2z1JocdTdFwFf2jQHOWHkQeO2dbYjNUosS3Vb3zonO_8FhCkpj8fYEZQiVKtjPTK8pZEkZeHo3MYcId7PJzmL_5CNEk:1xVuv8:H96FBPsc3BO1RQsVvXvX9MuqeO-nS6OrmlyRy6tzI7M",
+    "expire_date": "2026-12-08T18:07:10.875Z"
   }
 },
 {
-  "model": "contenttypes.contenttype",
+  "model": "sessions.session",
+  "pk": "qh381zb5ytq16dz4s1p1bqn91uaw8u44",
   "fields": {
-    "app_label": "auth",
-    "model": "permission"
+    "session_data": ".eJxljtEKwjAUQ_8lzx2snUzZr6iUa3vFQp3ztpuOsX-Xbo--HEJCQhZEStkmJnEPew8xsyR0C25CvUcHKDxfnqN9jywzOlzGum2awsNpY1tojhtp16VEXztIcLxvOBrIhVwGoJAySbaecklNbdpKm6rWUODe__kNVgVhx32Os50Cf9hbR-XnWevr-gPZPDyc:1xVurH:xrDrgkmyEQBEgw3dnojYNaueYFCYWECYzEIyYSwABsc",
+    "expire_date": "2026-12-08T18:03:11.230Z"
   }
 },
 {
-  "model": "contenttypes.contenttype",
+  "model": "sessions.session",
+  "pk": "t6fpm6fso4g4vq9ahi63rrwcilj588p2",
   "fields": {
-    "app_label": "auth",
-    "model": "group"
+    "session_data": ".eJxVjEEKwjAQAP-y5xAaY9OkR---QCTsZje2Ki00rSLi36XQg15nhnlDxGXu4lJkij1DCw7ULyNMNxlWwVccLqNO4zBPPek10Zst-jiy3A9b-zfosHTQgvVOGDlXnO3OGpbGEOfQOEe18ylktw8-GRMIiUwmY9HXFsmlipkTgoJJkgzz_RUfvTyFY8KpQHsyRjnVKK_C-fMF90VExw:1xVuvI:5QxgMNcUexKnJ8b8KPhCvpwakSh-l-fFoanK5RGh_Wk",
+    "expire_date": "2026-12-08T18:07:20.681Z"
   }
 },
 {
-  "model": "contenttypes.contenttype",
+  "model": "sessions.session",
+  "pk": "v6pdb1ttguyh7zsqd2y63z7g5ibexs22",
   "fields": {
-    "app_label": "contenttypes",
-    "model": "contenttype"
+    "session_data": ".eJxVjEkKwkAQAP_SZxk6mT1H775h6GViopJAlpP4dwnkoNeqot5QaN-Gsq91KaNCBy1cfhmTPOt0CH3QdJ-NzNO2jGyOxJx2NbdZ6-t6tn-DgdYBOgheyXmPiCI-2OijWtao3ERMlTG77JMkS45sTU1GK5J7ytj2gdk18PkCyys3bg:1xYJVT:1sZg1j_FJbcI0JI0DOPSYnDEoUHvE0MeJdyOadNmmSk",
+    "expire_date": "2026-12-15T08:46:35.124Z"
   }
 },
 {
-  "model": "contenttypes.contenttype",
+  "model": "sessions.session",
+  "pk": "vg019c0xhc52c8hk4utu7ce9p1666deo",
   "fields": {
-    "app_label": "sessions",
-    "model": "session"
-  }
-},
-{
-  "model": "contenttypes.contenttype",
-  "fields": {
-    "app_label": "accounts",
-    "model": "customuser"
-  }
-},
-{
-  "model": "contenttypes.contenttype",
-  "fields": {
-    "app_label": "accounts",
-    "model": "verificationtoken"
-  }
-},
-{
-  "model": "contenttypes.contenttype",
-  "fields": {
-    "app_label": "fleet",
-    "model": "carbrand"
-  }
-},
-{
-  "model": "contenttypes.contenttype",
-  "fields": {
-    "app_label": "fleet",
-    "model": "car"
-  }
-},
-{
-  "model": "contenttypes.contenttype",
-  "fields": {
-    "app_label": "rentals",
-    "model": "rentalcontract"
-  }
-},
-{
-  "model": "contenttypes.contenttype",
-  "fields": {
-    "app_label": "core",
-    "model": "notificationlog"
-  }
-},
-{
-  "model": "fleet.carbrand",
-  "pk": 1,
-  "fields": {
-    "name": "مرسدس بنز",
-    "country": "آلمان",
-    "logo": "",
-    "created_at": "2026-11-09T20:24:22.191Z"
-  }
-},
-{
-  "model": "fleet.carbrand",
-  "pk": 2,
-  "fields": {
-    "name": "تویوتا",
-    "country": "ژاپن",
-    "logo": "",
-    "created_at": "2026-11-09T20:24:22.193Z"
-  }
-},
-{
-  "model": "fleet.carbrand",
-  "pk": 3,
-  "fields": {
-    "name": "هیوندای",
-    "country": "کره جنوبی",
-    "logo": "",
-    "created_at": "2026-11-09T20:24:22.195Z"
-  }
-},
-{
-  "model": "fleet.carbrand",
-  "pk": 4,
-  "fields": {
-    "name": "کیا",
-    "country": "کره جنوبی",
-    "logo": "",
-    "created_at": "2026-11-09T20:24:22.196Z"
-  }
-},
-{
-  "model": "fleet.carbrand",
-  "pk": 5,
-  "fields": {
-    "name": "پژو",
-    "country": "فرانسه",
-    "logo": "",
-    "created_at": "2026-11-09T20:24:22.197Z"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can add log entry",
-    "content_type": [
-      "admin",
-      "logentry"
-    ],
-    "codename": "add_logentry"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can change log entry",
-    "content_type": [
-      "admin",
-      "logentry"
-    ],
-    "codename": "change_logentry"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can delete log entry",
-    "content_type": [
-      "admin",
-      "logentry"
-    ],
-    "codename": "delete_logentry"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can view log entry",
-    "content_type": [
-      "admin",
-      "logentry"
-    ],
-    "codename": "view_logentry"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can add permission",
-    "content_type": [
-      "auth",
-      "permission"
-    ],
-    "codename": "add_permission"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can change permission",
-    "content_type": [
-      "auth",
-      "permission"
-    ],
-    "codename": "change_permission"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can delete permission",
-    "content_type": [
-      "auth",
-      "permission"
-    ],
-    "codename": "delete_permission"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can view permission",
-    "content_type": [
-      "auth",
-      "permission"
-    ],
-    "codename": "view_permission"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can add group",
-    "content_type": [
-      "auth",
-      "group"
-    ],
-    "codename": "add_group"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can change group",
-    "content_type": [
-      "auth",
-      "group"
-    ],
-    "codename": "change_group"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can delete group",
-    "content_type": [
-      "auth",
-      "group"
-    ],
-    "codename": "delete_group"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can view group",
-    "content_type": [
-      "auth",
-      "group"
-    ],
-    "codename": "view_group"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can add content type",
-    "content_type": [
-      "contenttypes",
-      "contenttype"
-    ],
-    "codename": "add_contenttype"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can change content type",
-    "content_type": [
-      "contenttypes",
-      "contenttype"
-    ],
-    "codename": "change_contenttype"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can delete content type",
-    "content_type": [
-      "contenttypes",
-      "contenttype"
-    ],
-    "codename": "delete_contenttype"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can view content type",
-    "content_type": [
-      "contenttypes",
-      "contenttype"
-    ],
-    "codename": "view_contenttype"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can add session",
-    "content_type": [
-      "sessions",
-      "session"
-    ],
-    "codename": "add_session"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can change session",
-    "content_type": [
-      "sessions",
-      "session"
-    ],
-    "codename": "change_session"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can delete session",
-    "content_type": [
-      "sessions",
-      "session"
-    ],
-    "codename": "delete_session"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can view session",
-    "content_type": [
-      "sessions",
-      "session"
-    ],
-    "codename": "view_session"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can add کاربر",
-    "content_type": [
-      "accounts",
-      "customuser"
-    ],
-    "codename": "add_customuser"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can change کاربر",
-    "content_type": [
-      "accounts",
-      "customuser"
-    ],
-    "codename": "change_customuser"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can delete کاربر",
-    "content_type": [
-      "accounts",
-      "customuser"
-    ],
-    "codename": "delete_customuser"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can view کاربر",
-    "content_type": [
-      "accounts",
-      "customuser"
-    ],
-    "codename": "view_customuser"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can add توکن اعتبارسنجی",
-    "content_type": [
-      "accounts",
-      "verificationtoken"
-    ],
-    "codename": "add_verificationtoken"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can change توکن اعتبارسنجی",
-    "content_type": [
-      "accounts",
-      "verificationtoken"
-    ],
-    "codename": "change_verificationtoken"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can delete توکن اعتبارسنجی",
-    "content_type": [
-      "accounts",
-      "verificationtoken"
-    ],
-    "codename": "delete_verificationtoken"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can view توکن اعتبارسنجی",
-    "content_type": [
-      "accounts",
-      "verificationtoken"
-    ],
-    "codename": "view_verificationtoken"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can add برند خودرو",
-    "content_type": [
-      "fleet",
-      "carbrand"
-    ],
-    "codename": "add_carbrand"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can change برند خودرو",
-    "content_type": [
-      "fleet",
-      "carbrand"
-    ],
-    "codename": "change_carbrand"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can delete برند خودرو",
-    "content_type": [
-      "fleet",
-      "carbrand"
-    ],
-    "codename": "delete_carbrand"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can view برند خودرو",
-    "content_type": [
-      "fleet",
-      "carbrand"
-    ],
-    "codename": "view_carbrand"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can add خودرو",
-    "content_type": [
-      "fleet",
-      "car"
-    ],
-    "codename": "add_car"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can change خودرو",
-    "content_type": [
-      "fleet",
-      "car"
-    ],
-    "codename": "change_car"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can delete خودرو",
-    "content_type": [
-      "fleet",
-      "car"
-    ],
-    "codename": "delete_car"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can view خودرو",
-    "content_type": [
-      "fleet",
-      "car"
-    ],
-    "codename": "view_car"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can add قرارداد اجاره",
-    "content_type": [
-      "rentals",
-      "rentalcontract"
-    ],
-    "codename": "add_rentalcontract"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can change قرارداد اجاره",
-    "content_type": [
-      "rentals",
-      "rentalcontract"
-    ],
-    "codename": "change_rentalcontract"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can delete قرارداد اجاره",
-    "content_type": [
-      "rentals",
-      "rentalcontract"
-    ],
-    "codename": "delete_rentalcontract"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can view قرارداد اجاره",
-    "content_type": [
-      "rentals",
-      "rentalcontract"
-    ],
-    "codename": "view_rentalcontract"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can add گزارش اعلان",
-    "content_type": [
-      "core",
-      "notificationlog"
-    ],
-    "codename": "add_notificationlog"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can change گزارش اعلان",
-    "content_type": [
-      "core",
-      "notificationlog"
-    ],
-    "codename": "change_notificationlog"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can delete گزارش اعلان",
-    "content_type": [
-      "core",
-      "notificationlog"
-    ],
-    "codename": "delete_notificationlog"
-  }
-},
-{
-  "model": "auth.permission",
-  "fields": {
-    "name": "Can view گزارش اعلان",
-    "content_type": [
-      "core",
-      "notificationlog"
-    ],
-    "codename": "view_notificationlog"
+    "session_data": ".eJxVjMsOwiAQAP9lz4bwKAV69O43kIVdpGpKUtqT8d9Nkx70OjOZN0Tctxr3zmucCSZwcPllCfOTl0PQA5d7E7kt2zoncSTitF3cGvHrerZ_g4q9wgSGiZJ0mshjoVF5g5w4S6vZ6pKDUcGVEQdvtRvSoHTI5KV0BYmCxgCfLwjQOGs:1xYMM9:M0vnMriemPAINaXRrPmv2i8s50QTUYxIxOyAx_113eo",
+    "expire_date": "2026-12-15T11:49:09.691Z"
   }
 },
 {
   "model": "accounts.customuser",
   "fields": {
     "password": "pbkdf2_sha256$870000$9SYfgZBF3u0R6peMZ3fTBH$j6AeDct8yn4GEO8DrCQTdsDXxp9OxzT6pfWGSaAgEUE=",
-    "last_login": null,
+    "last_login": "2026-12-01T08:38:58.848Z",
     "is_superuser": true,
     "username": "manager1",
     "first_name": "سروش",
@@ -636,7 +65,7 @@
   "model": "accounts.customuser",
   "fields": {
     "password": "pbkdf2_sha256$870000$9A4pwclqxVUeMC1CMUbOZw$S6bNKPgWDEL6EHTwNVxNtbW6horRlettzpd1pouF0OU=",
-    "last_login": null,
+    "last_login": "2026-12-01T08:46:35.123Z",
     "is_superuser": false,
     "username": "manager2",
     "first_name": "نورا",
@@ -658,7 +87,7 @@
   "model": "accounts.customuser",
   "fields": {
     "password": "pbkdf2_sha256$870000$Pzd7nWOFrbreiuR18Vqx69$j6O6ws0aRvWmof0x1wFp2kH/mK66U919JFnj87asQ1c=",
-    "last_login": null,
+    "last_login": "2026-12-01T08:38:26.639Z",
     "is_superuser": false,
     "username": "customer1",
     "first_name": "علی",
@@ -724,7 +153,7 @@
   "model": "accounts.customuser",
   "fields": {
     "password": "pbkdf2_sha256$870000$0GJZhxCfnEvn1TkSENAWfw$35TqmTlGOyllhzgK2DuJW20zr1lzzPG/AVr3IR08WpE=",
-    "last_login": null,
+    "last_login": "2026-12-01T08:46:35.091Z",
     "is_superuser": false,
     "username": "customer4",
     "first_name": "مریم",
@@ -740,6 +169,78 @@
     "is_phone_verified": false,
     "groups": [],
     "user_permissions": []
+  }
+},
+{
+  "model": "accounts.customuser",
+  "fields": {
+    "password": "pbkdf2_sha256$870000$VM44JJNuIZerF78YgMf7fS$0oKRdtI0Db+OMbtznvh2JosVk1y+6EhG8hOzU6QZgBc=",
+    "last_login": "2026-12-01T11:49:09.684Z",
+    "is_superuser": false,
+    "username": "MMD",
+    "first_name": "امیرمحمد",
+    "last_name": "سلیمانی",
+    "email": "MMD@gamil.com",
+    "is_staff": false,
+    "is_active": true,
+    "date_joined": "2026-12-01T11:49:08.975Z",
+    "role": "CUSTOMER",
+    "phone_number": "09907894509",
+    "national_code": null,
+    "is_email_verified": false,
+    "is_phone_verified": false,
+    "groups": [],
+    "user_permissions": []
+  }
+},
+{
+  "model": "fleet.carbrand",
+  "pk": 1,
+  "fields": {
+    "name": "مرسدس بنز",
+    "country": "آلمان",
+    "logo": "",
+    "created_at": "2026-11-09T20:24:22.191Z"
+  }
+},
+{
+  "model": "fleet.carbrand",
+  "pk": 2,
+  "fields": {
+    "name": "تویوتا",
+    "country": "ژاپن",
+    "logo": "",
+    "created_at": "2026-11-09T20:24:22.193Z"
+  }
+},
+{
+  "model": "fleet.carbrand",
+  "pk": 3,
+  "fields": {
+    "name": "هیوندای",
+    "country": "کره جنوبی",
+    "logo": "",
+    "created_at": "2026-11-09T20:24:22.195Z"
+  }
+},
+{
+  "model": "fleet.carbrand",
+  "pk": 4,
+  "fields": {
+    "name": "کیا",
+    "country": "کره جنوبی",
+    "logo": "",
+    "created_at": "2026-11-09T20:24:22.196Z"
+  }
+},
+{
+  "model": "fleet.carbrand",
+  "pk": 5,
+  "fields": {
+    "name": "پژو",
+    "country": "فرانسه",
+    "logo": "",
+    "created_at": "2026-11-09T20:24:22.197Z"
   }
 },
 {
@@ -963,6 +464,28 @@
   }
 },
 {
+  "model": "fleet.car",
+  "pk": 11,
+  "fields": {
+    "brand": 1,
+    "model_name": "Maybach",
+    "year": 2026,
+    "daily_price": "10000000",
+    "capacity": 4,
+    "features": "",
+    "status": "AVAILABLE",
+    "pickup_address": "تهران، میدان آزادی، دفتر مرکزی سامانه",
+    "latitude": 35.6892,
+    "longitude": 51.389,
+    "image": "",
+    "created_by": [
+      "manager1"
+    ],
+    "created_at": "2026-11-24T10:24:35.101Z",
+    "updated_at": "2026-11-24T10:24:35.101Z"
+  }
+},
+{
   "model": "rentals.rentalcontract",
   "pk": 1,
   "fields": {
@@ -1088,6 +611,156 @@
     ],
     "created_at": "2026-11-09T20:24:22.257Z",
     "updated_at": "2026-11-09T20:24:22.257Z"
+  }
+},
+{
+  "model": "rentals.rentalcontract",
+  "pk": 7,
+  "fields": {
+    "contract_code": "CR-2A457056",
+    "customer": [
+      "customer1"
+    ],
+    "car": 2,
+    "start_date": "2026-11-21",
+    "end_date": "2026-11-26",
+    "daily_rate_snapshot": "14000000",
+    "total_price": "70000000",
+    "status": "APPROVED",
+    "manager_note": "قرارداد تایید و کلید و مدارک در نیاوران تحویل مشتری گردید.",
+    "reviewed_by": [
+      "manager1"
+    ],
+    "created_at": "2026-11-23T17:43:34.217Z",
+    "updated_at": "2026-11-23T17:43:34.217Z"
+  }
+},
+{
+  "model": "rentals.rentalcontract",
+  "pk": 8,
+  "fields": {
+    "contract_code": "CR-284F01D3",
+    "customer": [
+      "customer2"
+    ],
+    "car": 8,
+    "start_date": "2026-11-22",
+    "end_date": "2026-11-27",
+    "daily_rate_snapshot": "2600000",
+    "total_price": "13000000",
+    "status": "APPROVED",
+    "manager_note": "مدارک و ودیعه نقدی دریافت شد، خودرو در اجاره می‌باشد.",
+    "reviewed_by": [
+      "manager1"
+    ],
+    "created_at": "2026-11-23T17:43:34.231Z",
+    "updated_at": "2026-11-23T17:43:34.231Z"
+  }
+},
+{
+  "model": "rentals.rentalcontract",
+  "pk": 9,
+  "fields": {
+    "contract_code": "CR-7A264EEE",
+    "customer": [
+      "customer1"
+    ],
+    "car": 3,
+    "start_date": "2026-11-28",
+    "end_date": "2026-12-01",
+    "daily_rate_snapshot": "4800000",
+    "total_price": "14400000",
+    "status": "PENDING",
+    "manager_note": "",
+    "reviewed_by": null,
+    "created_at": "2026-11-23T17:43:34.234Z",
+    "updated_at": "2026-11-23T17:43:34.234Z"
+  }
+},
+{
+  "model": "rentals.rentalcontract",
+  "pk": 10,
+  "fields": {
+    "contract_code": "CR-C08AD8BE",
+    "customer": [
+      "customer3"
+    ],
+    "car": 5,
+    "start_date": "2026-11-25",
+    "end_date": "2026-11-29",
+    "daily_rate_snapshot": "3900000",
+    "total_price": "15600000",
+    "status": "PENDING",
+    "manager_note": "",
+    "reviewed_by": null,
+    "created_at": "2026-11-23T17:43:34.236Z",
+    "updated_at": "2026-11-23T17:43:34.236Z"
+  }
+},
+{
+  "model": "rentals.rentalcontract",
+  "pk": 11,
+  "fields": {
+    "contract_code": "CR-11968E00",
+    "customer": [
+      "customer2"
+    ],
+    "car": 10,
+    "start_date": "2026-11-13",
+    "end_date": "2026-11-17",
+    "daily_rate_snapshot": "1350000",
+    "total_price": "5400000",
+    "status": "COMPLETED",
+    "manager_note": "خودرو بدون هیچ‌گونه خسارت تحویل گرفته و ودیعه مسترد شد.",
+    "reviewed_by": [
+      "manager1"
+    ],
+    "created_at": "2026-11-23T17:43:34.238Z",
+    "updated_at": "2026-11-23T17:43:34.238Z"
+  }
+},
+{
+  "model": "rentals.rentalcontract",
+  "pk": 12,
+  "fields": {
+    "contract_code": "CR-C92D0ED0",
+    "customer": [
+      "customer4"
+    ],
+    "car": 1,
+    "start_date": "2026-11-18",
+    "end_date": "2026-11-20",
+    "daily_rate_snapshot": "9500000",
+    "total_price": "19000000",
+    "status": "REJECTED",
+    "manager_note": "عدم انطباق مدارک بارگذاری شده با هویت متقاضی.",
+    "reviewed_by": [
+      "manager1"
+    ],
+    "created_at": "2026-11-23T17:43:34.240Z",
+    "updated_at": "2026-11-23T17:43:34.240Z"
+  }
+},
+{
+  "model": "rentals.rentalcontract",
+  "pk": 14,
+  "fields": {
+    "contract_code": "CR-9AF1FBF7",
+    "customer": [
+      "customer1"
+    ],
+    "car": 11,
+    "start_date": "2026-11-25",
+    "end_date": "2026-12-02",
+    "daily_rate_snapshot": "10000000",
+    "total_price": "70000000",
+    "status": "REJECTED",
+    "manager_note": "",
+    "reviewed_by": [
+      "manager1"
+    ],
+    "created_at": "2026-11-24T16:24:19.105Z",
+    "updated_at": "2026-11-24T16:25:24.197Z"
   }
 }
 ]
