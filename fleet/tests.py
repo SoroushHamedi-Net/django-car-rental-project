@@ -2,13 +2,16 @@ from datetime import timedelta
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db.models.deletion import ProtectedError
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
 from accounts.models import CustomUser
 from rentals.models import RentalContract
-from .models import CarBrand, Car
-from .forms import CarForm
+from .models import CarBrand, Car, MAX_IMAGE_SIZE_BYTES, validate_image_size
+from .forms import BrandForm, CarForm, CarStatusUpdateForm
 from .views import (
     brand_create_view,
     car_create_view,
@@ -160,3 +163,76 @@ class FleetViewsAndFormsTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('daily_price', form.errors)
         self.assertIn('latitude', form.errors)
+
+    def test_car_form_enforces_consistent_gregorian_year(self):
+        form = CarForm(data={
+            'brand': self.brand.pk,
+            'model_name': 'Corolla',
+            'year': 1402,  # سال شمسی باید رد شود
+            'daily_price': 2000000,
+            'capacity': 5,
+            'status': 'AVAILABLE',
+            'pickup_address': 'تهران',
+            'latitude': 35.7,
+            'longitude': 51.4,
+        })
+        self.assertFalse(form.is_valid())
+        self.assertIn('year', form.errors)
+
+    def test_protect_prevents_deleting_linked_brand_car_or_customer(self):
+        today = timezone.localdate()
+        RentalContract.objects.create(
+            customer=self.customer,
+            car=self.car_available,
+            start_date=today + timedelta(days=1),
+            end_date=today + timedelta(days=3),
+            status='PENDING',
+        )
+        with self.assertRaises(ProtectedError):
+            self.brand.delete()
+        with self.assertRaises(ProtectedError):
+            self.car_available.delete()
+        with self.assertRaises(ProtectedError):
+            self.customer.delete()
+
+    def test_image_size_validator_rejects_oversized_uploads(self):
+        oversized = SimpleUploadedFile(
+            'big.jpg',
+            b'x' * (MAX_IMAGE_SIZE_BYTES + 1),
+            content_type='image/jpeg',
+        )
+        with self.assertRaises(ValidationError):
+            validate_image_size(oversized)
+
+        brand_form = BrandForm(
+            data={'name': 'ب‌ام‌و', 'country': 'آلمان'},
+            files={'logo': oversized},
+        )
+        self.assertFalse(brand_form.is_valid())
+        self.assertIn('logo', brand_form.errors)
+
+    def test_cannot_move_car_to_maintenance_with_active_or_upcoming_approved_contract(self):
+        today = timezone.localdate()
+        RentalContract.objects.create(
+            customer=self.customer,
+            car=self.car_available,
+            start_date=today + timedelta(days=2),
+            end_date=today + timedelta(days=5),
+            status='APPROVED',
+        )
+
+        status_form = CarStatusUpdateForm(
+            data={'status': 'MAINTENANCE'},
+            instance=self.car_available,
+        )
+        self.assertFalse(status_form.is_valid())
+        self.assertIn('status', status_form.errors)
+
+        self.client.force_login(self.manager)
+        resp = self.client.post(
+            reverse('fleet:car_status_change', args=[self.car_available.pk]),
+            data={'status': 'MAINTENANCE'},
+        )
+        self.assertEqual(resp.status_code, 302)
+        self.car_available.refresh_from_db()
+        self.assertEqual(self.car_available.status, 'AVAILABLE')

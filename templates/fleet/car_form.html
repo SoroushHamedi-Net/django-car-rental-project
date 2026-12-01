@@ -115,6 +115,7 @@
                 <div class="col-12">
                     <label class="form-label small fw-bold">{{ form.image.label }}</label>
                     {{ form.image }}
+                    {% if form.image.errors %}<div class="text-danger small mt-1">{{ form.image.errors.0 }}</div>{% endif %}
                     {% if car and car.image %}
                         <div class="mt-2 p-2 bg-light rounded-3 border d-inline-block">
                             <small class="text-muted d-block mb-1">تصویر فعلی:</small>

@@ -1,5 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
+from django.db import transaction
 from django.db.models import Count, Q
 from django.views.decorators.http import require_POST
 from accounts.decorators import manager_required
@@ -133,14 +134,16 @@ def car_status_change_view(request, pk):
     """
     تغییر سریع وضعیت خودرو توسط مدیر.
     """
-    car = get_object_or_404(Car, pk=pk)
-    form = CarStatusUpdateForm(request.POST, instance=car)
+    with transaction.atomic():
+        car = get_object_or_404(Car.objects.select_for_update(), pk=pk)
+        form = CarStatusUpdateForm(request.POST, instance=car)
 
-    if form.is_valid():
-        updated_car = form.save()
-        messages.success(request, f'وضعیت خودرو به «{updated_car.get_status_display()}» تغییر یافت.')
-    else:
-        messages.error(request, 'وضعیت نامعتبر ارسال شده است.')
+        if form.is_valid():
+            updated_car = form.save()
+            messages.success(request, f'وضعیت خودرو به «{updated_car.get_status_display()}» تغییر یافت.')
+        else:
+            errors = [err for err_list in form.errors.values() for err in err_list]
+            messages.error(request, errors[0] if errors else 'وضعیت نامعتبر ارسال شده است.')
 
     return redirect('fleet:manager_car_list')
 
