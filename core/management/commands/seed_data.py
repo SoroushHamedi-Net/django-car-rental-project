@@ -1,5 +1,8 @@
+import os
+import secrets
 from datetime import timedelta
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 from accounts.models import CustomUser
 from fleet.models import CarBrand, Car
@@ -9,10 +12,28 @@ from rentals.models import RentalContract
 class Command(BaseCommand):
     help = 'تزریق داده‌های اولیه و تستی ناوگان، کاربران و قراردادها به پایگاه‌داده'
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            '--force',
+            action='store_true',
+            help='اجرای دستور حتی زمانی که DEBUG=False است',
+        )
+
     def handle(self, *args, **options):
+        if not settings.DEBUG and not options.get('force'):
+            raise CommandError(
+                'اجرای دستور seed_data زمانی که DEBUG=False است مجاز نیست؛ در صورت اطمینان از فلگ --force استفاده کنید.'
+            )
+
+        env_admin_password = os.environ.get('SEED_ADMIN_PASSWORD')
+        admin_password = env_admin_password or secrets.token_urlsafe(12)
+        env_customer_password = os.environ.get('SEED_CUSTOMER_PASSWORD')
+        customer_password = env_customer_password or secrets.token_urlsafe(12)
+
         self.stdout.write(self.style.NOTICE('شروع بارگذاری داده‌های اولیه سامانه اجاره خودرو...'))
 
         # ۱. ساخت کاربران مدیر (Managers)
+        admin_created = False
         manager1, created = CustomUser.objects.get_or_create(
             username='manager1',
             defaults={
@@ -29,8 +50,9 @@ class Command(BaseCommand):
             }
         )
         if created:
-            manager1.set_password('AdminPassword123!')
+            manager1.set_password(admin_password)
             manager1.save()
+            admin_created = True
             self.stdout.write(self.style.SUCCESS('کاربر مدیر ۱ (manager1) با موفقیت ساخته شد.'))
 
         manager2, created = CustomUser.objects.get_or_create(
@@ -48,9 +70,13 @@ class Command(BaseCommand):
             }
         )
         if created:
-            manager2.set_password('AdminPassword123!')
+            manager2.set_password(admin_password)
             manager2.save()
+            admin_created = True
             self.stdout.write(self.style.SUCCESS('کاربر مدیر ۲ (manager2) با موفقیت ساخته شد.'))
+
+        if admin_created and not env_admin_password:
+            self.stdout.write(self.style.WARNING(f'رمز عبور موقت مدیران (SEED_ADMIN_PASSWORD): {admin_password}'))
 
         # ۲. ساخت کاربران مشتری (Customers)
         customers_data = [
@@ -61,6 +87,7 @@ class Command(BaseCommand):
         ]
 
         customers = []
+        customer_created = False
         for username, email, first_name, last_name, phone, national in customers_data:
             user, created = CustomUser.objects.get_or_create(
                 username=username,
@@ -75,9 +102,13 @@ class Command(BaseCommand):
                 }
             )
             if created:
-                user.set_password('CustomerPass123!')
+                user.set_password(customer_password)
                 user.save()
+                customer_created = True
             customers.append(user)
+
+        if customer_created and not env_customer_password:
+            self.stdout.write(self.style.WARNING(f'رمز عبور موقت مشتریان (SEED_CUSTOMER_PASSWORD): {customer_password}'))
 
         self.stdout.write(self.style.SUCCESS(f'{len(customers)} کاربر مشتری آماده شد.'))
 

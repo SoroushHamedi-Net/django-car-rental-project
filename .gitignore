@@ -21,7 +21,7 @@ Thumbs.db
 desktop.ini
 
 # Media files (user uploads)
-media/
+media/*
 !media/.gitkeep
 
 # IDE files
@@ -34,4 +34,7 @@ scripts/mermaid.min.js
 
 # NotebookLM Study Guides
 PHASE1_CODE_AND_EXPLANATION_FA.md
+
+# Agent master prompt
+antigravity_agent_master_prompt.md
 
