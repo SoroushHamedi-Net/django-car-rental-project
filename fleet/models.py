@@ -1,5 +1,15 @@
 from django.db import models
 from django.conf import settings
+from django.core.exceptions import ValidationError
+
+
+MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
+def validate_image_size(value):
+    """اعتبارسنجی حداکثر حجم فایل تصویر آپلودی (۵ مگابایت)."""
+    if value and value.size > MAX_IMAGE_SIZE_BYTES:
+        raise ValidationError('حجم فایل تصویر نباید بیشتر از ۵ مگابایت باشد.')
 
 
 class CarBrand(models.Model):
@@ -20,6 +30,7 @@ class CarBrand(models.Model):
         upload_to='brands/',
         blank=True,
         null=True,
+        validators=[validate_image_size],
         verbose_name='لوگوی برند'
     )
     created_at = models.DateTimeField(
@@ -48,7 +59,7 @@ class Car(models.Model):
 
     brand = models.ForeignKey(
         CarBrand,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='cars',
         verbose_name='برند سازنده'
     )
@@ -57,7 +68,7 @@ class Car(models.Model):
         verbose_name='مدل خودرو'
     )
     year = models.PositiveIntegerField(
-        verbose_name='سال ساخت (شمسی یا میلادی)'
+        verbose_name='سال ساخت (میلادی)'
     )
     daily_price = models.DecimalField(
         max_digits=12,
@@ -99,6 +110,7 @@ class Car(models.Model):
         upload_to='cars/',
         blank=True,
         null=True,
+        validators=[validate_image_size],
         verbose_name='تصویر شاخص خودرو'
     )
     created_by = models.ForeignKey(

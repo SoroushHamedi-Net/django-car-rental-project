@@ -4,6 +4,23 @@ from django.utils import timezone
 from .models import Car, CarBrand
 
 
+MIN_CAR_YEAR = 1990
+
+
+def _validate_car_status_transition(car, new_status):
+    """جلوگیری از انتقال خودرو به تعمیرگاه در صورت وجود قرارداد تأییدشده فعال یا آینده."""
+    if car and car.pk and new_status == 'MAINTENANCE':
+        today = timezone.localdate()
+        has_blocking_contract = car.rental_contracts.filter(
+            status='APPROVED',
+            end_date__gt=today,
+        ).exists()
+        if has_blocking_contract:
+            raise ValidationError(
+                'این خودرو دارای قرارداد تأییدشده فعال یا آینده است و نمی‌توان آن را در وضعیت تعمیرگاه قرار داد.'
+            )
+
+
 class CarForm(forms.ModelForm):
     """
     فرم ثبت و ویرایش خودرو برای مدیر سامانه / ناوگان.
@@ -26,7 +43,7 @@ class CarForm(forms.ModelForm):
         widgets = {
             'brand': forms.Select(attrs={'class': 'form-select'}),
             'model_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: سوناتا YF، کمری، ۲۰۶'}),
-            'year': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'مثال: ۲۰۲۲'}),
+            'year': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'مثال: 2022', 'min': MIN_CAR_YEAR}),
             'daily_price': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'نرخ به تومان', 'min': 1}),
             'capacity': forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': 30}),
             'features': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'امکانات رفاهی و ایمنی خودرو'}),
@@ -52,9 +69,15 @@ class CarForm(forms.ModelForm):
 
     def clean_year(self):
         year = self.cleaned_data.get('year')
-        if year is not None and not (1350 <= year <= 2100):
-            raise ValidationError('سال ساخت وارد شده معتبر نیست.')
+        max_year = timezone.localdate().year + 1
+        if year is not None and not (MIN_CAR_YEAR <= year <= max_year):
+            raise ValidationError(f'سال ساخت باید به صورت میلادی بین {MIN_CAR_YEAR} تا {max_year} باشد.')
         return year
+
+    def clean_status(self):
+        status = self.cleaned_data.get('status')
+        _validate_car_status_transition(self.instance, status)
+        return status
 
     def clean_daily_price(self):
         price = self.cleaned_data.get('daily_price')
@@ -94,6 +117,11 @@ class CarStatusUpdateForm(forms.ModelForm):
         labels = {
             'status': 'وضعیت جدید خودرو',
         }
+
+    def clean_status(self):
+        status = self.cleaned_data.get('status')
+        _validate_car_status_transition(self.instance, status)
+        return status
 
 
 class CarSearchFilterForm(forms.Form):
