@@ -1,0 +1,555 @@
+/* ==========================================================================
+   Executive Car Rental Design System (Midnight Navy & Royal Sapphire)
+   Inspired by Rentalcars.com, DiscoverCars, and Enterprise — Persian RTL
+   ========================================================================== */
+
+:root {
+    --bs-font-sans-serif: 'Vazirmatn', Tahoma, 'Segoe UI', Roboto, Arial, sans-serif;
+    --bs-primary: #2563EB;
+    --bs-primary-rgb: 37, 99, 235;
+    --bs-success: #059669;
+    --bs-success-rgb: 5, 150, 105;
+
+    --navy-950: #090F1D;
+    --navy-900: #0F172A;
+    --navy-800: #1E293B;
+    --navy-700: #334155;
+
+    --royal-600: #2563EB;
+    --royal-700: #1D4ED8;
+    --royal-50: #EFF6FF;
+    --royal-100: #DBEAFE;
+
+    --emerald-600: #059669;
+    --emerald-700: #047857;
+    --emerald-50: #ECFDF5;
+    --emerald-200: #A7F3D0;
+
+    --surface-page: #F8FAFC;
+    --surface-card: #FFFFFF;
+    --surface-subtle: #F1F5F9;
+    --border-subtle: #E2E8F0;
+
+    --text-heading: #0F172A;
+    --text-body: #334155;
+    --text-muted: #64748B;
+
+    --shadow-card: 0 4px 20px rgba(15, 23, 42, 0.06);
+    --shadow-card-hover: 0 14px 32px rgba(15, 23, 42, 0.10);
+    --shadow-hero-search: 0 20px 50px rgba(15, 23, 42, 0.28);
+}
+
+/* Base Typography & Surfaces */
+body {
+    font-family: var(--bs-font-sans-serif);
+    background-color: var(--surface-page);
+    color: var(--text-body);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6,
+.heading-navy {
+    color: var(--text-heading);
+    letter-spacing: -0.01em;
+}
+
+.tabular-nums,
+.price-num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+}
+
+/* Brand & Accent Utilities */
+.text-royal {
+    color: var(--royal-600) !important;
+}
+
+.bg-royal-tint {
+    background-color: var(--royal-50) !important;
+    color: var(--royal-700) !important;
+}
+
+.text-emerald {
+    color: var(--emerald-600) !important;
+}
+
+.bg-emerald-tint {
+    background-color: var(--emerald-50) !important;
+    color: var(--emerald-700) !important;
+}
+
+/* Buttons */
+.btn {
+    border-radius: 10px;
+    font-weight: 600;
+    transition: all 0.18s ease;
+}
+
+.btn-sm {
+    border-radius: 8px;
+}
+
+.btn-primary {
+    background-color: var(--royal-600);
+    border-color: var(--royal-600);
+    color: #FFFFFF;
+}
+
+.btn-primary:hover,
+.btn-primary:focus,
+.btn-primary:active {
+    background-color: var(--royal-700) !important;
+    border-color: var(--royal-700) !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.24);
+}
+
+.btn-outline-primary {
+    color: var(--royal-600);
+    border-color: var(--royal-600);
+    background-color: transparent;
+}
+
+.btn-outline-primary:hover,
+.btn-outline-primary:focus {
+    background-color: var(--royal-50);
+    border-color: var(--royal-700);
+    color: var(--royal-700);
+}
+
+.btn-emerald,
+.btn-success {
+    background-color: var(--emerald-600);
+    border-color: var(--emerald-600);
+    color: #FFFFFF;
+}
+
+.btn-emerald:hover,
+.btn-success:hover {
+    background-color: var(--emerald-700);
+    border-color: var(--emerald-700);
+    color: #FFFFFF;
+}
+
+.btn-soft-danger {
+    background-color: #FEE2E2;
+    border: 1px solid #FECACA;
+    color: #991B1B;
+}
+
+.btn-soft-danger:hover {
+    background-color: #FECACA;
+    border-color: #FCA5A5;
+    color: #7F1D1D;
+}
+
+.btn-slate {
+    background-color: #F1F5F9;
+    border: 1px solid #E2E8F0;
+    color: #334155;
+}
+
+.btn-slate:hover {
+    background-color: #E2E8F0;
+    border-color: #CBD5E1;
+    color: #0F172A;
+}
+
+/* Navbar */
+.navbar-custom {
+    background-color: var(--navy-900);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 4px 18px rgba(15, 23, 42, 0.14);
+}
+
+.navbar-brand {
+    font-weight: 800;
+    font-size: 1.25rem;
+    color: #FFFFFF !important;
+    letter-spacing: -0.3px;
+}
+
+.navbar-brand-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+    color: #FFFFFF;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
+}
+
+.nav-link {
+    font-weight: 500;
+    font-size: 0.94rem;
+    color: #CBD5E1 !important;
+    transition: all 0.18s ease;
+    padding: 0.5rem 0.9rem !important;
+    border-radius: 8px;
+}
+
+.nav-link:hover,
+.nav-link.active {
+    color: #FFFFFF !important;
+    background-color: rgba(255, 255, 255, 0.09);
+}
+
+.nav-link.active {
+    box-shadow: inset 0 -2px 0 #60A5FA;
+}
+
+.nav-link-manager {
+    color: #93C5FD !important;
+    background-color: rgba(37, 99, 235, 0.14);
+}
+
+.nav-link-manager:hover {
+    color: #FFFFFF !important;
+    background-color: rgba(37, 99, 235, 0.28);
+}
+
+.role-pill-manager {
+    background-color: var(--royal-50);
+    color: var(--royal-700);
+    font-weight: 700;
+}
+
+.role-pill-customer {
+    background-color: rgba(37, 99, 235, 0.24);
+    color: #DBEAFE;
+    border: 1px solid rgba(147, 197, 253, 0.35);
+    font-weight: 600;
+}
+
+/* Cards */
+.card-custom {
+    background-color: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    box-shadow: var(--shadow-card);
+    transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+}
+
+.card-hover:hover,
+a.card-custom:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-card-hover);
+    border-color: #CBD5E1;
+}
+
+/* Car Card Media (16:10) */
+.car-media-wrap {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    background-color: var(--surface-subtle);
+    overflow: hidden;
+}
+
+.car-media-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.35s ease;
+}
+
+.card-hover:hover .car-media-wrap img {
+    transform: scale(1.03);
+}
+
+.car-detail-media {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 10;
+    max-height: 440px;
+    background-color: var(--surface-subtle);
+    overflow: hidden;
+}
+
+.car-detail-media img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.year-pill {
+    background-color: rgba(15, 23, 42, 0.78);
+    color: #FFFFFF;
+    backdrop-filter: blur(6px);
+    font-weight: 600;
+    font-size: 0.78rem;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+}
+
+/* Feature Pills */
+.feature-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    background-color: var(--surface-subtle);
+    color: var(--navy-700);
+    border: 1px solid var(--border-subtle);
+    border-radius: 999px;
+    padding: 0.22rem 0.65rem;
+    font-size: 0.76rem;
+    font-weight: 500;
+}
+
+/* Semantic Status Badges */
+.badge-status-available {
+    background-color: #DCFCE7;
+    color: #166534;
+    border: 1px solid #BBF7D0;
+}
+
+.badge-status-maintenance {
+    background-color: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #FDE68A;
+}
+
+.badge-status-rented {
+    background-color: #FEE2E2;
+    color: #991B1B;
+    border: 1px solid #FECACA;
+}
+
+/* Contract Status Badges */
+.badge-contract-pending {
+    background-color: #FEF3C7;
+    color: #92400E;
+    border: 1px solid #FDE68A;
+}
+
+.badge-contract-approved {
+    background-color: #DCFCE7;
+    color: #166534;
+    border: 1px solid #BBF7D0;
+}
+
+.badge-contract-rejected {
+    background-color: #FEE2E2;
+    color: #991B1B;
+    border: 1px solid #FECACA;
+}
+
+.badge-contract-cancelled {
+    background-color: #F1F5F9;
+    color: #475569;
+    border: 1px solid #CBD5E1;
+}
+
+.badge-contract-completed {
+    background-color: #EFF6FF;
+    color: #1D4ED8;
+    border: 1px solid #BFDBFE;
+}
+
+/* Hero Section & Floating Search */
+.hero-banner {
+    background: radial-gradient(circle at 18% 20%, rgba(37, 99, 235, 0.22), transparent 46%),
+                linear-gradient(135deg, #0F172A 0%, #1E293B 100%);
+    color: #FFFFFF;
+    min-height: 440px;
+    padding: 3.75rem 0 4.5rem;
+    position: relative;
+}
+
+.hero-badge-trust {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    background-color: rgba(5, 150, 105, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: #A7F3D0;
+    padding: 0.45rem 1rem;
+    border-radius: 999px;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.hero-search-card {
+    background-color: #FFFFFF;
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    box-shadow: var(--shadow-hero-search);
+    color: var(--text-heading);
+}
+
+/* Trust Strip */
+.trust-strip-card {
+    background-color: #FFFFFF;
+    border: 1px solid var(--border-subtle);
+    border-radius: 16px;
+    box-shadow: var(--shadow-card);
+}
+
+.trust-icon-emerald {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background-color: var(--emerald-50);
+    color: var(--emerald-600);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.trust-icon-royal {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background-color: var(--royal-50);
+    color: var(--royal-600);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+/* Emerald Trust Banner (Car Detail) */
+.trust-banner-emerald {
+    background-color: var(--emerald-50);
+    border: 1px solid var(--emerald-200);
+    color: #065F46;
+    border-radius: 12px;
+}
+
+/* Forms & Inputs */
+.form-control,
+.form-select {
+    border-color: #CBD5E1;
+    border-radius: 10px;
+    padding: 0.55rem 0.85rem;
+    color: var(--text-heading);
+    font-size: 0.94rem;
+}
+
+.form-control:focus,
+.form-select:focus {
+    border-color: var(--royal-600);
+    box-shadow: 0 0 0 0.2rem rgba(37, 99, 235, 0.14);
+}
+
+.form-label {
+    color: var(--navy-800);
+}
+
+/* Corporate Tables */
+.table-enterprise thead th {
+    background-color: var(--surface-subtle);
+    color: var(--navy-800);
+    font-weight: 700;
+    font-size: 0.84rem;
+    border-bottom: 1px solid var(--border-subtle);
+    padding-top: 0.9rem;
+    padding-bottom: 0.9rem;
+    white-space: nowrap;
+}
+
+.table-enterprise tbody td {
+    padding-top: 0.9rem;
+    padding-bottom: 0.9rem;
+    border-color: #F1F5F9;
+}
+
+.table-enterprise tbody tr:hover {
+    background-color: #F8FAFC;
+}
+
+/* KPI Border Accents */
+.kpi-card-royal {
+    border-right: 4px solid var(--royal-600) !important;
+}
+
+.kpi-card-emerald {
+    border-right: 4px solid var(--emerald-600) !important;
+}
+
+.kpi-card-amber {
+    border-right: 4px solid #D97706 !important;
+}
+
+.kpi-card-danger {
+    border-right: 4px solid #DC2626 !important;
+}
+
+.kpi-card-slate {
+    border-right: 4px solid #64748B !important;
+}
+
+/* Sticky Sidebar Helpers */
+.sticky-panel {
+    position: sticky;
+    top: 86px;
+}
+
+/* Breadcrumb */
+.breadcrumb-item a {
+    color: var(--royal-600);
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.breadcrumb-item a:hover {
+    color: var(--royal-700);
+    text-decoration: underline;
+}
+
+/* Brand Showcase Tile */
+.brand-tile {
+    background-color: var(--surface-page);
+    border: 1px solid var(--border-subtle);
+    border-radius: 12px;
+    transition: all 0.2s ease;
+}
+
+.brand-tile:hover {
+    background-color: var(--royal-50);
+    border-color: #BFDBFE;
+    transform: translateY(-2px);
+}
+
+/* Footer */
+footer.site-footer {
+    margin-top: auto;
+    background: linear-gradient(180deg, #0F172A 0%, #090F1D 100%);
+    color: #CBD5E1;
+    font-size: 0.93rem;
+    border-top: 1px solid rgba(148, 163, 184, 0.14);
+}
+
+footer.site-footer .footer-muted {
+    color: #94A3B8 !important;
+}
+
+footer.site-footer .footer-team-box {
+    background-color: rgba(30, 41, 59, 0.65);
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    color: #F8FAFC;
+    border-radius: 12px;
+}
+
+footer.site-footer a {
+    color: #E2E8F0;
+    text-decoration: none;
+    transition: color 0.18s ease;
+}
+
+footer.site-footer a:hover {
+    color: #60A5FA;
+}
+
+/* Price Calculator Box */
+.price-calc-box {
+    background-color: var(--royal-50);
+    border: 1px solid #BFDBFE;
+    border-radius: 12px;
+}
