@@ -5,14 +5,14 @@
 {% block content %}
 <div class="container py-5">
     <div class="row justify-content-center">
-        <div class="col-md-5">
+        <div class="col-lg-5 col-md-7">
             <div class="card card-custom p-4 p-md-5">
                 <div class="text-center mb-4">
-                    <div class="bg-primary-subtle text-primary p-3 rounded-circle d-inline-block mb-3">
-                        <i class="bi bi-box-arrow-in-left fs-2"></i>
+                    <div class="trust-icon-royal mx-auto mb-3" style="width: 58px; height: 58px; border-radius: 16px;">
+                        <i class="bi bi-box-arrow-in-left fs-3"></i>
                     </div>
-                    <h3 class="fw-bold">ورود به حساب کاربری</h3>
-                    <p class="text-muted small">برای مدیریت رزرواسیون یا دسترسی به پنل مدیریت وارد شوید.</p>
+                    <h3 class="fw-bold heading-navy">ورود به حساب کاربری</h3>
+                    <p class="text-muted small mb-0">برای مدیریت رزرواسیون یا دسترسی به پنل مدیریت وارد شوید.</p>
                 </div>
 
                 <form method="post" novalidate>
@@ -20,7 +20,7 @@
                     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
 
                     {% if form.non_field_errors %}
-                        <div class="alert alert-danger">
+                        <div class="alert alert-danger small rounded-3">
                             {% for error in form.non_field_errors %}
                                 <div>{{ error }}</div>
                             {% endfor %}
@@ -40,13 +40,13 @@
                     </div>
 
                     <div class="mt-4">
-                        <button type="submit" class="btn btn-primary w-100 py-2 fw-bold">
+                        <button type="submit" class="btn btn-primary w-100 py-2 fw-bold shadow-sm">
                             <i class="bi bi-box-arrow-in-left me-1"></i> ورود به سامانه
                         </button>
                     </div>
 
-                    <div class="text-center mt-4 small text-muted">
-                        هنوز حسابی ندارید؟ <a href="{% url 'accounts:register' %}" class="fw-bold text-primary">ثبت‌نام کنید</a>
+                    <div class="text-center mt-4 pt-3 border-top small text-muted">
+                        هنوز حسابی ندارید؟ <a href="{% url 'accounts:register' %}" class="fw-bold text-royal text-decoration-none">ثبت‌نام کنید</a>
                     </div>
                 </form>
             </div>

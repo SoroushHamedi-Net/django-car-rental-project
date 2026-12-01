@@ -8,8 +8,8 @@
 <noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" /></noscript>
 <style>
     #map-picker {
-        height: 250px;
-        border-radius: 10px;
+        height: 260px;
+        border-radius: 12px;
         z-index: 1;
     }
 </style>
@@ -19,22 +19,28 @@
 <div class="container py-4">
     <!-- Breadcrumb -->
     <nav aria-label="breadcrumb" class="mb-3">
-        <ol class="breadcrumb">
+        <ol class="breadcrumb small">
             <li class="breadcrumb-item"><a href="{% url 'fleet:manager_car_list' %}">مدیریت ناوگان</a></li>
-            <li class="breadcrumb-item active">{{ title }}</li>
+            <li class="breadcrumb-item active text-muted">{{ title }}</li>
         </ol>
     </nav>
 
-    <div class="card card-custom p-4 p-md-5 mx-auto" style="max-width: 900px;">
-        <h3 class="fw-bold mb-4 d-flex align-items-center gap-2">
-            <i class="bi bi-car-front-fill text-primary"></i> {{ title }}
-        </h3>
+    <div class="card card-custom p-4 p-md-5 mx-auto" style="max-width: 920px;">
+        <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
+            <div class="trust-icon-royal">
+                <i class="bi bi-car-front-fill fs-4"></i>
+            </div>
+            <div>
+                <h3 class="fw-bold mb-0 heading-navy">{{ title }}</h3>
+                <p class="text-muted small mb-0">تکمیل مشخصات فنی، تعرفه روزانه و موقعیت جغرافیایی تحویل خودرو</p>
+            </div>
+        </div>
 
         <form method="post" enctype="multipart/form-data" novalidate>
             {% csrf_token %}
 
             {% if form.non_field_errors %}
-                <div class="alert alert-danger">
+                <div class="alert alert-danger small rounded-3">
                     {% for error in form.non_field_errors %}
                         <div>{{ error }}</div>
                     {% endfor %}
@@ -98,9 +104,9 @@
                 </div>
 
                 <div class="col-12">
-                    <div class="card p-2 bg-light border">
+                    <div class="p-3 bg-light border rounded-3">
                         <small class="text-muted mb-2 d-block">
-                            <i class="bi bi-info-circle me-1"></i> با کلیک بر روی نقشه می‌توانید مختصات تحویل خودرو را مشخص کنید:
+                            <i class="bi bi-info-circle text-royal me-1"></i> با کلیک بر روی نقشه یا جابه‌جایی نشانگر می‌توانید مختصات دقیق تحویل خودرو را مشخص کنید:
                         </small>
                         <div id="map-picker"></div>
                     </div>
@@ -110,17 +116,17 @@
                     <label class="form-label small fw-bold">{{ form.image.label }}</label>
                     {{ form.image }}
                     {% if car and car.image %}
-                        <div class="mt-2">
-                            <small class="text-muted d-block">تصویر فعلی:</small>
-                            <img src="{{ car.image.url }}" alt="car image" class="rounded mt-1" width="120">
+                        <div class="mt-2 p-2 bg-light rounded-3 border d-inline-block">
+                            <small class="text-muted d-block mb-1">تصویر فعلی:</small>
+                            <img src="{{ car.image.url }}" alt="car image" class="rounded object-fit-cover" width="140" height="90">
                         </div>
                     {% endif %}
                 </div>
             </div>
 
             <div class="d-flex justify-content-between mt-4 pt-3 border-top">
-                <a href="{% url 'fleet:manager_car_list' %}" class="btn btn-outline-secondary">انصراف</a>
-                <button type="submit" class="btn btn-primary px-4 fw-bold">
+                <a href="{% url 'fleet:manager_car_list' %}" class="btn btn-slate px-4">انصراف</a>
+                <button type="submit" class="btn btn-primary px-4 py-2 fw-bold shadow-sm">
                     <i class="bi bi-check2-circle me-1"></i> ذخیره اطلاعات خودرو
                 </button>
             </div>

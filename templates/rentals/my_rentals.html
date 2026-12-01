@@ -4,13 +4,13 @@
 
 {% block content %}
 <div class="container py-4">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-2 border-bottom">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-3 border-bottom">
         <div>
-            <h2 class="fw-bold mb-1">قراردادها و درخواست‌های رزرو من</h2>
+            <h2 class="fw-bold mb-1 heading-navy">قراردادها و درخواست‌های رزرو من</h2>
             <p class="text-muted mb-0">پیگیری وضعیت درخواست‌های اجاره، تاریخچه قراردادها و مدیریت رزروها</p>
         </div>
         <div class="mt-3 mt-md-0">
-            <a href="{% url 'fleet:car_list' %}" class="btn btn-primary fw-bold">
+            <a href="{% url 'fleet:car_list' %}" class="btn btn-primary fw-bold shadow-sm">
                 <i class="bi bi-plus-lg me-1"></i> رزرو خودرو جدید
             </a>
         </div>
@@ -19,36 +19,36 @@
     <!-- Quick Stats -->
     <div class="row g-3 mb-4">
         <div class="col-md-3 col-6">
-            <div class="card card-custom p-3 border-start border-4 border-primary">
+            <div class="card card-custom p-3 kpi-card-royal">
                 <span class="text-muted small">کل قراردادها</span>
-                <h4 class="fw-bold mb-0 text-primary">{{ stats.total }}</h4>
+                <h4 class="fw-bold mb-0 text-royal tabular-nums mt-1">{{ stats.total }}</h4>
             </div>
         </div>
         <div class="col-md-3 col-6">
-            <div class="card card-custom p-3 border-start border-4 border-warning">
+            <div class="card card-custom p-3 kpi-card-amber">
                 <span class="text-muted small">در انتظار بررسی مدیر</span>
-                <h4 class="fw-bold mb-0 text-warning">{{ stats.pending }}</h4>
+                <h4 class="fw-bold mb-0 tabular-nums mt-1" style="color: #92400E;">{{ stats.pending }}</h4>
             </div>
         </div>
         <div class="col-md-3 col-6">
-            <div class="card card-custom p-3 border-start border-4 border-success">
+            <div class="card card-custom p-3 kpi-card-emerald">
                 <span class="text-muted small">تأیید شده / فعال</span>
-                <h4 class="fw-bold mb-0 text-success">{{ stats.approved }}</h4>
+                <h4 class="fw-bold mb-0 text-emerald tabular-nums mt-1">{{ stats.approved }}</h4>
             </div>
         </div>
         <div class="col-md-3 col-6">
-            <div class="card card-custom p-3 border-start border-4 border-secondary">
+            <div class="card card-custom p-3 kpi-card-slate">
                 <span class="text-muted small">پایان یافته</span>
-                <h4 class="fw-bold mb-0 text-secondary">{{ stats.completed }}</h4>
+                <h4 class="fw-bold mb-0 text-secondary tabular-nums mt-1">{{ stats.completed }}</h4>
             </div>
         </div>
     </div>
 
     <!-- Rentals List -->
-    <div class="card card-custom p-3">
+    <div class="card card-custom p-3 p-md-4">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+            <table class="table table-enterprise align-middle mb-0">
+                <thead>
                     <tr>
                         <th>کد پیگیری</th>
                         <th>خودرو</th>
@@ -64,28 +64,28 @@
                     {% for contract in contracts %}
                         <tr>
                             <td>
-                                <strong class="text-dark">{{ contract.contract_code }}</strong>
-                                <small class="text-muted d-block">{{ contract.created_at|date:"Y/m/d H:i" }}</small>
+                                <strong class="heading-navy tabular-nums">{{ contract.contract_code }}</strong>
+                                <small class="text-muted d-block tabular-nums">{{ contract.created_at|date:"Y/m/d H:i" }}</small>
                             </td>
                             <td>
                                 <div class="d-flex align-items-center gap-2">
                                     {% if contract.car.image %}
-                                        <img src="{{ contract.car.image.url }}" class="rounded object-fit-cover" width="50" height="35" alt="{{ contract.car.model_name }}">
+                                        <img src="{{ contract.car.image.url }}" class="rounded-3 object-fit-cover border" width="54" height="38" alt="{{ contract.car.model_name }}">
                                     {% endif %}
                                     <div>
-                                        <strong>{{ contract.car.brand.name }} {{ contract.car.model_name }}</strong>
-                                        <div class="small text-muted">{{ contract.car.year }}</div>
+                                        <strong class="heading-navy">{{ contract.car.brand.name }} {{ contract.car.model_name }}</strong>
+                                        <div class="small text-muted tabular-nums">{{ contract.car.year }}</div>
                                     </div>
                                 </div>
                             </td>
-                            <td>
+                            <td class="tabular-nums">
                                 <span class="d-block">{{ contract.start_date }}</span>
                                 <small class="text-muted">تا {{ contract.end_date }}</small>
                             </td>
-                            <td>{{ contract.total_days }} روز</td>
-                            <td class="fw-bold text-primary">{{ contract.total_price }} تومان</td>
+                            <td class="tabular-nums">{{ contract.total_days }} روز</td>
+                            <td class="fw-bold text-royal tabular-nums"><span class="price-num">{{ contract.total_price }}</span> <span class="small fw-normal text-muted">تومان</span></td>
                             <td>
-                                <span class="badge badge-contract-{{ contract.status|lower }} px-2 py-1 rounded-pill">
+                                <span class="badge badge-contract-{{ contract.status|lower }} px-3 py-1 rounded-pill">
                                     {{ contract.get_status_display }}
                                 </span>
                             </td>
@@ -100,7 +100,7 @@
                                 {% if contract.can_cancel %}
                                     <form method="post" action="{% url 'rentals:cancel_request' contract.pk %}" onsubmit="return confirm('آیا از لغو این قرارداد اطمینان دارید؟');">
                                         {% csrf_token %}
-                                        <button type="submit" class="btn btn-outline-danger btn-sm" title="لغو رزرو">
+                                        <button type="submit" class="btn btn-soft-danger btn-sm px-3" title="لغو رزرو">
                                             <i class="bi bi-x-circle me-1"></i> لغو
                                         </button>
                                     </form>

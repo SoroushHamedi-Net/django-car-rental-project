@@ -8,35 +8,35 @@
         <!-- Sidebar Summary -->
         <div class="col-lg-4">
             <div class="card card-custom p-4 text-center mb-4">
-                <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 80px; height: 80px; font-size: 2rem;">
+                <div class="text-white rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3 fw-bold shadow-sm" style="width: 82px; height: 82px; font-size: 2rem; background: linear-gradient(135deg, #0F172A 0%, #2563EB 100%);">
                     {{ user.first_name|first|default:user.username|first|upper }}
                 </div>
-                <h4 class="fw-bold mb-1">{{ user.get_full_name|default:user.username }}</h4>
-                <p class="text-muted small mb-2">@{{ user.username }}</p>
+                <h4 class="fw-bold mb-1 heading-navy">{{ user.get_full_name|default:user.username }}</h4>
+                <p class="text-muted small mb-2" dir="ltr">@{{ user.username }}</p>
                 <div class="mb-3">
-                    <span class="badge {% if user.is_manager %}bg-warning text-dark{% else %}bg-primary{% endif %} px-3 py-2">
+                    <span class="badge rounded-pill px-3 py-2 {% if user.is_manager %}bg-royal-tint border border-primary-subtle{% else %}bg-emerald-tint border border-success-subtle{% endif %}">
                         {{ user.get_role_display }}
                     </span>
                 </div>
-                
+
                 <hr class="my-3">
-                
+
                 <div class="text-start small">
-                    <div class="d-flex justify-content-between py-1 border-bottom">
+                    <div class="d-flex justify-content-between py-2 border-bottom">
                         <span class="text-muted">شماره همراه:</span>
-                        <span class="fw-bold" dir="ltr">{{ user.phone_number }}</span>
+                        <span class="fw-bold tabular-nums" dir="ltr">{{ user.phone_number }}</span>
                     </div>
-                    <div class="d-flex justify-content-between py-1 border-bottom">
+                    <div class="d-flex justify-content-between py-2 border-bottom">
                         <span class="text-muted">ایمیل:</span>
                         <span class="fw-bold" dir="ltr">{{ user.email|default:"ثبت نشده" }}</span>
                     </div>
-                    <div class="d-flex justify-content-between py-1 border-bottom">
+                    <div class="d-flex justify-content-between py-2 border-bottom">
                         <span class="text-muted">کد ملی:</span>
-                        <span class="fw-bold">{{ user.national_code|default:"ثبت نشده" }}</span>
+                        <span class="fw-bold tabular-nums">{{ user.national_code|default:"ثبت نشده" }}</span>
                     </div>
-                    <div class="d-flex justify-content-between py-1">
-                        <span class="text-muted">عضویت:</span>
-                        <span>{{ user.date_joined|date:"Y/m/d" }}</span>
+                    <div class="d-flex justify-content-between py-2">
+                        <span class="text-muted">تاریخ عضویت:</span>
+                        <span class="tabular-nums">{{ user.date_joined|date:"Y/m/d" }}</span>
                     </div>
                 </div>
             </div>
@@ -44,9 +44,9 @@
 
         <!-- Edit Profile Form & Recent Rentals -->
         <div class="col-lg-8">
-            <div class="card card-custom p-4 mb-4">
-                <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
-                    <i class="bi bi-pencil-square text-primary"></i> ویرایش اطلاعات کاربری
+            <div class="card card-custom p-4 p-md-5 mb-4">
+                <h5 class="fw-bold mb-3 d-flex align-items-center gap-2 heading-navy">
+                    <i class="bi bi-pencil-square text-royal"></i> ویرایش اطلاعات کاربری
                 </h5>
                 <form method="post">
                     {% csrf_token %}
@@ -54,31 +54,31 @@
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">{{ form.first_name.label }}</label>
                             {{ form.first_name }}
-                            {% if form.first_name.errors %}<div class="text-danger small">{{ form.first_name.errors.0 }}</div>{% endif %}
+                            {% if form.first_name.errors %}<div class="text-danger small mt-1">{{ form.first_name.errors.0 }}</div>{% endif %}
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">{{ form.last_name.label }}</label>
                             {{ form.last_name }}
-                            {% if form.last_name.errors %}<div class="text-danger small">{{ form.last_name.errors.0 }}</div>{% endif %}
+                            {% if form.last_name.errors %}<div class="text-danger small mt-1">{{ form.last_name.errors.0 }}</div>{% endif %}
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">{{ form.email.label }}</label>
                             {{ form.email }}
-                            {% if form.email.errors %}<div class="text-danger small">{{ form.email.errors.0 }}</div>{% endif %}
+                            {% if form.email.errors %}<div class="text-danger small mt-1">{{ form.email.errors.0 }}</div>{% endif %}
                         </div>
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">{{ form.phone_number.label }}</label>
                             {{ form.phone_number }}
-                            {% if form.phone_number.errors %}<div class="text-danger small">{{ form.phone_number.errors.0 }}</div>{% endif %}
+                            {% if form.phone_number.errors %}<div class="text-danger small mt-1">{{ form.phone_number.errors.0 }}</div>{% endif %}
                         </div>
                         <div class="col-md-12">
                             <label class="form-label small fw-bold">{{ form.national_code.label }}</label>
                             {{ form.national_code }}
-                            {% if form.national_code.errors %}<div class="text-danger small">{{ form.national_code.errors.0 }}</div>{% endif %}
+                            {% if form.national_code.errors %}<div class="text-danger small mt-1">{{ form.national_code.errors.0 }}</div>{% endif %}
                         </div>
                     </div>
-                    <div class="mt-4 text-end">
-                        <button type="submit" class="btn btn-primary px-4 fw-bold">
+                    <div class="mt-4 pt-2 text-end">
+                        <button type="submit" class="btn btn-primary px-4 py-2 fw-bold">
                             <i class="bi bi-check-lg me-1"></i> ذخیره تغییرات
                         </button>
                     </div>
@@ -89,14 +89,14 @@
             {% if not user.is_manager %}
             <div class="card card-custom p-4">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-bold mb-0 d-flex align-items-center gap-2">
-                        <i class="bi bi-card-checklist text-primary"></i> آخرین قراردادهای رزرو شما
+                    <h5 class="fw-bold mb-0 d-flex align-items-center gap-2 heading-navy">
+                        <i class="bi bi-card-checklist text-royal"></i> آخرین قراردادهای رزرو شما
                     </h5>
-                    <a href="{% url 'rentals:my_rentals' %}" class="small text-primary fw-bold">مشاهده همه</a>
+                    <a href="{% url 'rentals:my_rentals' %}" class="small text-royal fw-bold text-decoration-none">مشاهده همه <i class="bi bi-chevron-left"></i></a>
                 </div>
                 <div class="table-responsive">
-                    <table class="table table-hover align-middle small mb-0">
-                        <thead class="table-light">
+                    <table class="table table-enterprise align-middle small mb-0">
+                        <thead>
                             <tr>
                                 <th>کد قرارداد</th>
                                 <th>خودرو</th>
@@ -108,10 +108,10 @@
                         <tbody>
                             {% for rental in recent_rentals %}
                             <tr>
-                                <td class="fw-bold">{{ rental.contract_code }}</td>
+                                <td class="fw-bold tabular-nums">{{ rental.contract_code }}</td>
                                 <td>{{ rental.car.brand.name }} {{ rental.car.model_name }}</td>
-                                <td>{{ rental.start_date }} تا {{ rental.end_date }}</td>
-                                <td class="fw-bold text-primary">{{ rental.total_price }} تومان</td>
+                                <td class="tabular-nums">{{ rental.start_date }} تا {{ rental.end_date }}</td>
+                                <td class="fw-bold text-royal tabular-nums"><span class="price-num">{{ rental.total_price }}</span> تومان</td>
                                 <td>
                                     <span class="badge badge-contract-{{ rental.status|lower }} px-2 py-1 rounded-pill">
                                         {{ rental.get_status_display }}
@@ -120,7 +120,7 @@
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="5" class="text-center py-3 text-muted">هنوز قراردادی ثبت نکرده‌اید.</td>
+                                <td colspan="5" class="text-center py-4 text-muted">هنوز قراردادی ثبت نکرده‌اید.</td>
                             </tr>
                             {% endfor %}
                         </tbody>
