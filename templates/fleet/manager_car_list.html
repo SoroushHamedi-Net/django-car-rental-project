@@ -5,16 +5,16 @@
 {% block content %}
 <div class="container py-4">
     <!-- Header -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-2 border-bottom">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-3 border-bottom">
         <div>
-            <h2 class="fw-bold mb-1">مدیریت ناوگان خودروها</h2>
+            <h2 class="fw-bold mb-1 heading-navy">مدیریت ناوگان خودروها</h2>
             <p class="text-muted mb-0">مشاهده وضعیت، ویرایش مشخصات و تغییر سریع وضعیت عملیاتی خودروها</p>
         </div>
         <div class="d-flex gap-2 mt-3 mt-md-0">
             <a href="{% url 'fleet:brand_create' %}" class="btn btn-outline-primary">
                 <i class="bi bi-tag me-1"></i> افزودن برند
             </a>
-            <a href="{% url 'fleet:car_create' %}" class="btn btn-success fw-bold">
+            <a href="{% url 'fleet:car_create' %}" class="btn btn-emerald fw-bold shadow-sm">
                 <i class="bi bi-plus-circle me-1"></i> افزودن خودرو جدید
             </a>
         </div>
@@ -23,36 +23,36 @@
     <!-- Stats KPI -->
     <div class="row g-3 mb-4">
         <div class="col-md-3 col-6">
-            <div class="card card-custom p-3 border-start border-4 border-primary">
+            <div class="card card-custom p-3 kpi-card-royal">
                 <span class="text-muted small">کل ناوگان</span>
-                <h4 class="fw-bold mb-0 text-primary">{{ stats.total }}</h4>
+                <h4 class="fw-bold mb-0 text-royal tabular-nums mt-1">{{ stats.total }}</h4>
             </div>
         </div>
         <div class="col-md-3 col-6">
-            <div class="card card-custom p-3 border-start border-4 border-success">
+            <div class="card card-custom p-3 kpi-card-emerald">
                 <span class="text-muted small">قابل اجاره</span>
-                <h4 class="fw-bold mb-0 text-success">{{ stats.available }}</h4>
+                <h4 class="fw-bold mb-0 text-emerald tabular-nums mt-1">{{ stats.available }}</h4>
             </div>
         </div>
         <div class="col-md-3 col-6">
-            <div class="card card-custom p-3 border-start border-4 border-warning">
+            <div class="card card-custom p-3 kpi-card-amber">
                 <span class="text-muted small">در دست تعمیر / چک</span>
-                <h4 class="fw-bold mb-0 text-warning">{{ stats.maintenance }}</h4>
+                <h4 class="fw-bold mb-0 tabular-nums mt-1" style="color: #92400E;">{{ stats.maintenance }}</h4>
             </div>
         </div>
         <div class="col-md-3 col-6">
-            <div class="card card-custom p-3 border-start border-4 border-danger">
+            <div class="card card-custom p-3 kpi-card-danger">
                 <span class="text-muted small">در حال حاضر اجاره شده</span>
-                <h4 class="fw-bold mb-0 text-danger">{{ stats.rented }}</h4>
+                <h4 class="fw-bold mb-0 tabular-nums mt-1" style="color: #991B1B;">{{ stats.rented }}</h4>
             </div>
         </div>
     </div>
 
     <!-- Table of Cars -->
-    <div class="card card-custom p-3">
+    <div class="card card-custom p-3 p-md-4">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+            <table class="table table-enterprise align-middle mb-0">
+                <thead>
                     <tr>
                         <th>تصویر</th>
                         <th>خودرو و برند</th>
@@ -67,24 +67,24 @@
                 <tbody>
                     {% for car in cars %}
                         <tr>
-                            <td style="width: 80px;">
+                            <td style="width: 84px;">
                                 {% if car.image %}
-                                    <img src="{{ car.image.url }}" class="rounded object-fit-cover" width="60" height="40" alt="{{ car.model_name }}">
+                                    <img src="{{ car.image.url }}" class="rounded-3 object-fit-cover border" width="64" height="44" alt="{{ car.model_name }}">
                                 {% else %}
-                                    <div class="bg-light rounded text-center text-muted" style="width: 60px; height: 40px; line-height: 40px;">
+                                    <div class="bg-light rounded-3 border text-center text-muted d-flex align-items-center justify-content-center" style="width: 64px; height: 44px;">
                                         <i class="bi bi-car-front"></i>
                                     </div>
                                 {% endif %}
                             </td>
                             <td>
-                                <strong class="d-block">{{ car.brand.name }} {{ car.model_name }}</strong>
-                                <small class="text-muted">{{ car.pickup_address|truncatechars:25 }}</small>
+                                <strong class="d-block heading-navy">{{ car.brand.name }} {{ car.model_name }}</strong>
+                                <small class="text-muted">{{ car.pickup_address|truncatechars:28 }}</small>
                             </td>
-                            <td>{{ car.year }}</td>
-                            <td class="fw-bold text-primary">{{ car.daily_price }} تومان</td>
-                            <td>{{ car.capacity }} نفر</td>
+                            <td class="tabular-nums">{{ car.year }}</td>
+                            <td class="fw-bold text-royal tabular-nums"><span class="price-num">{{ car.daily_price }}</span> <span class="small fw-normal text-muted">تومان</span></td>
+                            <td class="tabular-nums">{{ car.capacity }} نفر</td>
                             <td>
-                                <span class="badge badge-status-{{ car.status|lower }} px-2 py-1 rounded-pill">
+                                <span class="badge badge-status-{{ car.status|lower }} px-3 py-1 rounded-pill">
                                     {{ car.get_status_display }}
                                 </span>
                             </td>
@@ -99,19 +99,19 @@
                                 </form>
                             </td>
                             <td class="text-center">
-                                <div class="btn-group btn-group-sm">
-                                    <a href="{% url 'fleet:car_detail' car.pk %}" class="btn btn-outline-secondary" title="مشاهده صفحه">
+                                <div class="d-inline-flex gap-1">
+                                    <a href="{% url 'fleet:car_detail' car.pk %}" class="btn btn-slate btn-sm" title="مشاهده صفحه">
                                         <i class="bi bi-eye"></i>
                                     </a>
-                                    <a href="{% url 'fleet:car_update' car.pk %}" class="btn btn-outline-primary" title="ویرایش">
-                                        <i class="bi bi-pencil"></i>
+                                    <a href="{% url 'fleet:car_update' car.pk %}" class="btn btn-slate btn-sm fw-semibold" title="ویرایش">
+                                        <i class="bi bi-pencil me-1"></i> ویرایش
                                     </a>
                                 </div>
                             </td>
                         </tr>
                     {% empty %}
                         <tr>
-                            <td colspan="8" class="text-center py-4 text-muted">خودرویی در ناوگان ثبت نشده است.</td>
+                            <td colspan="8" class="text-center py-5 text-muted">خودرویی در ناوگان ثبت نشده است.</td>
                         </tr>
                     {% endfor %}
                 </tbody>

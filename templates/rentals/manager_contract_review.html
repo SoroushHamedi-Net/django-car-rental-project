@@ -6,9 +6,9 @@
 <div class="container py-4">
     <!-- Breadcrumb -->
     <nav aria-label="breadcrumb" class="mb-3">
-        <ol class="breadcrumb">
+        <ol class="breadcrumb small">
             <li class="breadcrumb-item"><a href="{% url 'rentals:manager_contracts_list' %}">مدیریت قراردادها</a></li>
-            <li class="breadcrumb-item active">بررسی قرارداد {{ contract.contract_code }}</li>
+            <li class="breadcrumb-item active text-muted">بررسی قرارداد {{ contract.contract_code }}</li>
         </ol>
     </nav>
 
@@ -16,8 +16,8 @@
         <!-- Contract & Customer Info -->
         <div class="col-lg-7">
             <div class="card card-custom p-4 mb-4">
-                <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
-                    <h4 class="fw-bold mb-0">اطلاعات قرارداد {{ contract.contract_code }}</h4>
+                <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
+                    <h4 class="fw-bold mb-0 heading-navy">اطلاعات قرارداد <span class="tabular-nums">{{ contract.contract_code }}</span></h4>
                     <span class="badge badge-contract-{{ contract.status|lower }} px-3 py-2 fs-6 rounded-pill">
                         {{ contract.get_status_display }}
                     </span>
@@ -25,49 +25,49 @@
 
                 <div class="row g-3 mb-4">
                     <div class="col-md-6">
-                        <div class="p-3 bg-light rounded-3">
-                            <h6 class="fw-bold mb-2 text-primary"><i class="bi bi-person-fill me-1"></i> اطلاعات متقاضی (مشتری)</h6>
+                        <div class="p-3 bg-light border rounded-3 h-100">
+                            <h6 class="fw-bold mb-2 text-royal"><i class="bi bi-person-fill me-1"></i> اطلاعات متقاضی (مشتری)</h6>
                             <div class="small mb-1"><strong>نام:</strong> {{ contract.customer.get_full_name|default:contract.customer.username }}</div>
-                            <div class="small mb-1"><strong>شماره همراه:</strong> <span dir="ltr">{{ contract.customer.phone_number }}</span></div>
+                            <div class="small mb-1"><strong>شماره همراه:</strong> <span class="tabular-nums" dir="ltr">{{ contract.customer.phone_number }}</span></div>
                             <div class="small mb-1"><strong>ایمیل:</strong> <span dir="ltr">{{ contract.customer.email|default:"ثبت نشده" }}</span></div>
-                            <div class="small"><strong>کد ملی:</strong> {{ contract.customer.national_code|default:"ثبت نشده" }}</div>
+                            <div class="small"><strong>کد ملی:</strong> <span class="tabular-nums">{{ contract.customer.national_code|default:"ثبت نشده" }}</span></div>
                         </div>
                     </div>
 
                     <div class="col-md-6">
-                        <div class="p-3 bg-light rounded-3">
-                            <h6 class="fw-bold mb-2 text-primary"><i class="bi bi-car-front-fill me-1"></i> مشخصات خودرو</h6>
+                        <div class="p-3 bg-light border rounded-3 h-100">
+                            <h6 class="fw-bold mb-2 text-royal"><i class="bi bi-car-front-fill me-1"></i> مشخصات خودرو</h6>
                             <div class="small mb-1"><strong>خودرو:</strong> {{ contract.car.brand.name }} {{ contract.car.model_name }}</div>
-                            <div class="small mb-1"><strong>سال ساخت:</strong> {{ contract.car.year }}</div>
+                            <div class="small mb-1"><strong>سال ساخت:</strong> <span class="tabular-nums">{{ contract.car.year }}</span></div>
                             <div class="small mb-1"><strong>وضعیت فعلی خودرو:</strong> {{ contract.car.get_status_display }}</div>
                             <div class="small"><strong>محل تحویل:</strong> {{ contract.car.pickup_address }}</div>
                         </div>
                     </div>
                 </div>
 
-                <h6 class="fw-bold mb-2 text-primary"><i class="bi bi-calendar-range me-1"></i> جزئیات زمانی و مالی قرارداد</h6>
+                <h6 class="fw-bold mb-3 text-royal"><i class="bi bi-calendar-range me-1"></i> جزئیات زمانی و مالی قرارداد</h6>
                 <div class="table-responsive">
                     <table class="table table-bordered small mb-0">
                         <tbody>
                             <tr>
-                                <th class="table-light" style="width: 35%;">تاریخ تحویل (شروع):</th>
-                                <td>{{ contract.start_date }}</td>
+                                <th class="table-light" style="width: 36%;">تاریخ تحویل (شروع):</th>
+                                <td class="tabular-nums">{{ contract.start_date }}</td>
                             </tr>
                             <tr>
                                 <th class="table-light">تاریخ عودت (پایان):</th>
-                                <td>{{ contract.end_date }}</td>
+                                <td class="tabular-nums">{{ contract.end_date }}</td>
                             </tr>
                             <tr>
                                 <th class="table-light">مدت زمان اجاره:</th>
-                                <td>{{ contract.total_days }} روز</td>
+                                <td class="tabular-nums">{{ contract.total_days }} روز</td>
                             </tr>
                             <tr>
                                 <th class="table-light">نرخ روزانه در زمان عقد:</th>
-                                <td>{{ contract.daily_rate_snapshot }} تومان</td>
+                                <td class="tabular-nums"><span class="price-num">{{ contract.daily_rate_snapshot }}</span> تومان</td>
                             </tr>
                             <tr>
-                                <th class="table-light text-primary">مبلغ کل قرارداد:</th>
-                                <td class="fw-bold text-primary fs-5">{{ contract.total_price }} تومان</td>
+                                <th class="table-light text-royal">مبلغ کل قرارداد:</th>
+                                <td class="fw-bold text-royal fs-5 tabular-nums"><span class="price-num">{{ contract.total_price }}</span> <span class="small fw-normal text-muted">تومان</span></td>
                             </tr>
                         </tbody>
                     </table>
@@ -77,17 +77,17 @@
 
         <!-- Manager Decision Form -->
         <div class="col-lg-5">
-            <div class="card card-custom p-4 sticky-top" style="top: 80px;">
-                <h5 class="fw-bold mb-3 d-flex align-items-center gap-2">
-                    <i class="bi bi-check-circle-fill text-success"></i> ثبت تصمیم مدیر
+            <div class="card card-custom p-4 sticky-panel">
+                <h5 class="fw-bold mb-3 d-flex align-items-center gap-2 heading-navy">
+                    <i class="bi bi-check-circle-fill text-emerald"></i> ثبت تصمیم مدیر
                 </h5>
 
                 {% if contract.status == 'PENDING' %}
-                <form method="post" novalidate>
+                <form method="post" novalidate id="decision-form">
                     {% csrf_token %}
 
                     {% if form.non_field_errors %}
-                        <div class="alert alert-danger small py-2">
+                        <div class="alert alert-danger small py-2 rounded-3">
                             {% for error in form.non_field_errors %}
                                 <div>{{ error }}</div>
                             {% endfor %}
@@ -110,31 +110,53 @@
                         {% endif %}
                     </div>
 
-                    <div class="alert alert-info small py-2 mb-3">
-                        <i class="bi bi-shield-lock me-1"></i> در صورت «تأیید درخواست»، در بازه شروع فعال وضعیت خودرو به اجاره شده تغییر خواهد کرد.
+                    <div class="trust-banner-emerald small p-3 mb-3">
+                        <i class="bi bi-shield-lock me-1 text-emerald"></i> در صورت «تأیید درخواست»، در بازه شروع فعال وضعیت خودرو به اجاره شده تغییر خواهد کرد.
                     </div>
 
-                    <div class="d-flex justify-content-between pt-2">
-                        <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-outline-secondary">بازگشت</a>
-                        <button type="submit" class="btn btn-primary px-4 fw-bold">
+                    <div class="d-flex justify-content-between gap-2 pt-2">
+                        <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-slate px-4">بازگشت</a>
+                        <button type="submit" id="decision-submit-btn" class="btn btn-emerald px-4 py-2 fw-bold shadow-sm">
                             <i class="bi bi-save me-1"></i> ثبت نهایی تصمیم
                         </button>
                     </div>
                 </form>
                 {% else %}
-                    <div class="alert alert-secondary small mb-3">
+                    <div class="alert alert-secondary small mb-3 rounded-3">
                         <i class="bi bi-info-circle me-1"></i> این قرارداد در وضعیت «{{ contract.get_status_display }}» نهایی شده است و دیگر قابل تغییر نیست.
                     </div>
                     {% if contract.manager_note %}
-                        <div class="p-3 bg-light rounded-3 small mb-3">
+                        <div class="p-3 bg-light border rounded-3 small mb-3">
                             <strong>یادداشت ثبت‌شده مدیر:</strong>
                             <p class="mb-0 mt-1 text-secondary">{{ contract.manager_note }}</p>
                         </div>
                     {% endif %}
-                    <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-outline-secondary w-100">بازگشت به لیست قراردادها</a>
+                    <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-slate w-100 py-2">بازگشت به لیست قراردادها</a>
                 {% endif %}
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var selectEl = document.querySelector('#decision-form select[name="status"]');
+        var btnEl = document.getElementById('decision-submit-btn');
+        if (!selectEl || !btnEl) return;
+
+        function syncDecisionBtn() {
+            if (selectEl.value === 'REJECTED') {
+                btnEl.classList.remove('btn-emerald');
+                btnEl.classList.add('btn-soft-danger');
+            } else {
+                btnEl.classList.remove('btn-soft-danger');
+                btnEl.classList.add('btn-emerald');
+            }
+        }
+        selectEl.addEventListener('change', syncDecisionBtn);
+        syncDecisionBtn();
+    });
+</script>
 {% endblock %}

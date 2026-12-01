@@ -4,13 +4,13 @@
 
 {% block content %}
 <div class="container py-4">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-2 border-bottom">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-3 border-bottom">
         <div>
-            <h2 class="fw-bold mb-1">مدیریت کلیه قراردادهای اجاره</h2>
+            <h2 class="fw-bold mb-1 heading-navy">مدیریت کلیه قراردادهای اجاره</h2>
             <p class="text-muted mb-0">بررسی درخواست‌های مشتریان، تصمیم‌گیری جهت تأیید یا رد، و مدیریت جریان رزرواسیون</p>
         </div>
         <div class="mt-3 mt-md-0">
-            <span class="badge bg-primary fs-6 px-3 py-2 rounded-pill">
+            <span class="badge bg-royal-tint border border-primary-subtle fs-6 px-3 py-2 rounded-pill tabular-nums">
                 {{ stats.total }} قرارداد ثبت شده
             </span>
         </div>
@@ -18,31 +18,31 @@
 
     <!-- Filter Tabs / Pills -->
     <div class="d-flex flex-wrap gap-2 mb-4">
-        <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-sm {% if current_filter == 'ALL' %}btn-dark{% else %}btn-outline-dark{% endif %}">
-            همه ({{ stats.total }})
+        <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-sm px-3 py-2 {% if current_filter == 'ALL' %}btn-dark{% else %}btn-slate{% endif %}">
+            همه (<span class="tabular-nums">{{ stats.total }}</span>)
         </a>
-        <a href="{% url 'rentals:manager_contracts_list' %}?status=PENDING" class="btn btn-sm {% if current_filter == 'PENDING' %}btn-warning text-dark{% else %}btn-outline-warning text-dark{% endif %}">
-            در انتظار بررسی ({{ stats.pending }})
+        <a href="{% url 'rentals:manager_contracts_list' %}?status=PENDING" class="btn btn-sm px-3 py-2 {% if current_filter == 'PENDING' %}badge-contract-pending fw-bold{% else %}btn-slate{% endif %}">
+            در انتظار بررسی (<span class="tabular-nums">{{ stats.pending }}</span>)
         </a>
-        <a href="{% url 'rentals:manager_contracts_list' %}?status=APPROVED" class="btn btn-sm {% if current_filter == 'APPROVED' %}btn-success{% else %}btn-outline-success{% endif %}">
-            تأیید شده / فعال ({{ stats.approved }})
+        <a href="{% url 'rentals:manager_contracts_list' %}?status=APPROVED" class="btn btn-sm px-3 py-2 {% if current_filter == 'APPROVED' %}btn-emerald{% else %}btn-slate{% endif %}">
+            تأیید شده / فعال (<span class="tabular-nums">{{ stats.approved }}</span>)
         </a>
-        <a href="{% url 'rentals:manager_contracts_list' %}?status=REJECTED" class="btn btn-sm {% if current_filter == 'REJECTED' %}btn-danger{% else %}btn-outline-danger{% endif %}">
-            رد شده ({{ stats.rejected }})
+        <a href="{% url 'rentals:manager_contracts_list' %}?status=REJECTED" class="btn btn-sm px-3 py-2 {% if current_filter == 'REJECTED' %}btn-soft-danger fw-bold{% else %}btn-slate{% endif %}">
+            رد شده (<span class="tabular-nums">{{ stats.rejected }}</span>)
         </a>
-        <a href="{% url 'rentals:manager_contracts_list' %}?status=CANCELLED" class="btn btn-sm {% if current_filter == 'CANCELLED' %}btn-secondary{% else %}btn-outline-secondary{% endif %}">
-            لغو شده توسط مشتری ({{ stats.cancelled }})
+        <a href="{% url 'rentals:manager_contracts_list' %}?status=CANCELLED" class="btn btn-sm px-3 py-2 {% if current_filter == 'CANCELLED' %}btn-secondary{% else %}btn-slate{% endif %}">
+            لغو شده توسط مشتری (<span class="tabular-nums">{{ stats.cancelled }}</span>)
         </a>
-        <a href="{% url 'rentals:manager_contracts_list' %}?status=COMPLETED" class="btn btn-sm {% if current_filter == 'COMPLETED' %}btn-info text-white{% else %}btn-outline-info{% endif %}">
-            پایان یافته ({{ stats.completed }})
+        <a href="{% url 'rentals:manager_contracts_list' %}?status=COMPLETED" class="btn btn-sm px-3 py-2 {% if current_filter == 'COMPLETED' %}btn-primary{% else %}btn-slate{% endif %}">
+            پایان یافته (<span class="tabular-nums">{{ stats.completed }}</span>)
         </a>
     </div>
 
     <!-- Table of Contracts -->
-    <div class="card card-custom p-3">
+    <div class="card card-custom p-3 p-md-4">
         <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-                <thead class="table-light">
+            <table class="table table-enterprise align-middle mb-0">
+                <thead>
                     <tr>
                         <th>کد قرارداد</th>
                         <th>مشتری</th>
@@ -58,27 +58,27 @@
                     {% for contract in contracts %}
                         <tr>
                             <td>
-                                <strong>{{ contract.contract_code }}</strong>
-                                <small class="text-muted d-block">{{ contract.created_at|date:"Y/m/d H:i" }}</small>
+                                <strong class="heading-navy tabular-nums">{{ contract.contract_code }}</strong>
+                                <small class="text-muted d-block tabular-nums">{{ contract.created_at|date:"Y/m/d H:i" }}</small>
                             </td>
                             <td>
-                                <strong>{{ contract.customer.get_full_name|default:contract.customer.username }}</strong>
-                                <div class="small text-muted" dir="ltr">{{ contract.customer.phone_number }}</div>
+                                <strong class="heading-navy">{{ contract.customer.get_full_name|default:contract.customer.username }}</strong>
+                                <div class="small text-muted tabular-nums" dir="ltr">{{ contract.customer.phone_number }}</div>
                             </td>
                             <td>
-                                <strong>{{ contract.car.brand.name }} {{ contract.car.model_name }}</strong>
-                                <small class="text-muted d-block">نرخ روز: {{ contract.daily_rate_snapshot }} تومان</small>
+                                <strong class="heading-navy">{{ contract.car.brand.name }} {{ contract.car.model_name }}</strong>
+                                <small class="text-muted d-block tabular-nums">نرخ روز: <span class="price-num">{{ contract.daily_rate_snapshot }}</span> تومان</small>
                             </td>
-                            <td>
+                            <td class="tabular-nums">
                                 <div>{{ contract.start_date }}</div>
                                 <small class="text-muted">تا {{ contract.end_date }}</small>
                             </td>
-                            <td>
-                                <div class="fw-bold text-primary">{{ contract.total_price }} تومان</div>
+                            <td class="tabular-nums">
+                                <div class="fw-bold text-royal"><span class="price-num">{{ contract.total_price }}</span> <span class="small fw-normal text-muted">تومان</span></div>
                                 <small class="text-muted">{{ contract.total_days }} روز</small>
                             </td>
                             <td>
-                                <span class="badge badge-contract-{{ contract.status|lower }} px-2 py-1 rounded-pill">
+                                <span class="badge badge-contract-{{ contract.status|lower }} px-3 py-1 rounded-pill">
                                     {{ contract.get_status_display }}
                                 </span>
                             </td>
@@ -90,14 +90,14 @@
                                 {% endif %}
                             </td>
                             <td class="text-center">
-                                <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-outline-primary btn-sm">
+                                <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn {% if contract.status == 'PENDING' %}btn-primary{% else %}btn-slate{% endif %} btn-sm px-3">
                                     <i class="bi bi-pencil-square me-1"></i> بررسی / تصمیم
                                 </a>
                             </td>
                         </tr>
                     {% empty %}
                         <tr>
-                            <td colspan="8" class="text-center py-4 text-muted">قراردادی با این وضعیت یافت نشد.</td>
+                            <td colspan="8" class="text-center py-5 text-muted">قراردادی با این وضعیت یافت نشد.</td>
                         </tr>
                     {% endfor %}
                 </tbody>
