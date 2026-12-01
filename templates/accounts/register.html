@@ -60,22 +60,15 @@
                             {% if form.national_code.errors %}<div class="text-danger small mt-1">{{ form.national_code.errors.0 }}</div>{% endif %}
                         </div>
 
-                        <div class="col-12">
-                            <label class="form-label fw-bold small">{{ form.role.label }} <span class="text-danger">*</span></label>
-                            {{ form.role }}
-                            <div class="form-text small">انتخاب نقش «مشتری» جهت اجاره خودرو، یا «مدیر سامانه» جهت مدیریت ناوگان</div>
-                            {% if form.role.errors %}<div class="text-danger small mt-1">{{ form.role.errors.0 }}</div>{% endif %}
-                        </div>
-
                         <div class="col-md-6">
-                            <label class="form-label fw-bold small">{{ form.password_1.label }} <span class="text-danger">*</span></label>
-                            {{ form.password_1 }}
-                            {% if form.password_1.errors %}<div class="text-danger small mt-1">{{ form.password_1.errors.0 }}</div>{% endif %}
+                            <label class="form-label fw-bold small">{{ form.password1.label }} <span class="text-danger">*</span></label>
+                            {{ form.password1 }}
+                            {% if form.password1.errors %}<div class="text-danger small mt-1">{{ form.password1.errors.0 }}</div>{% endif %}
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-bold small">{{ form.password_2.label }} <span class="text-danger">*</span></label>
-                            {{ form.password_2 }}
-                            {% if form.password_2.errors %}<div class="text-danger small mt-1">{{ form.password_2.errors.0 }}</div>{% endif %}
+                            <label class="form-label fw-bold small">{{ form.password2.label }} <span class="text-danger">*</span></label>
+                            {{ form.password2 }}
+                            {% if form.password2.errors %}<div class="text-danger small mt-1">{{ form.password2.errors.0 }}</div>{% endif %}
                         </div>
                     </div>
 

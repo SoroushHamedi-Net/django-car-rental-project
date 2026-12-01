@@ -2,13 +2,15 @@ from django.shortcuts import render, redirect
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 from .forms import UserRegistrationForm, UserLoginForm, ProfileUpdateForm
 from rentals.models import RentalContract
 
 
 def register_view(request):
     """
-    نمای ثبت‌نام کاربر جدید (مشتری یا مدیر سامانه).
+    نمای ثبت‌نام کاربر جدید (مشتری).
     """
     if request.user.is_authenticated:
         return redirect('core:home')
@@ -30,10 +32,12 @@ def register_view(request):
 
 def login_view(request):
     """
-    نمای ورود به سامانه با پشتیبانی از بازگشت به صفحه قبلی (next).
+    نمای ورود به سامانه با پشتیبانی امن از بازگشت به صفحه قبلی (next).
     """
     if request.user.is_authenticated:
         return redirect('core:home')
+
+    next_url = request.POST.get('next') or request.GET.get('next') or ''
 
     if request.method == 'POST':
         form = UserLoginForm(request, data=request.POST)
@@ -41,8 +45,11 @@ def login_view(request):
             user = form.get_user()
             login(request, user)
             messages.success(request, f'{user.get_full_name() or user.username} گرامی، با موفقیت وارد شدید.')
-            next_url = request.GET.get('next')
-            if next_url:
+            if next_url and url_has_allowed_host_and_scheme(
+                next_url,
+                allowed_hosts={request.get_host()},
+                require_https=request.is_secure(),
+            ):
                 return redirect(next_url)
             return redirect('core:home')
         else:
@@ -50,12 +57,13 @@ def login_view(request):
     else:
         form = UserLoginForm()
 
-    return render(request, 'accounts/login.html', {'form': form})
+    return render(request, 'accounts/login.html', {'form': form, 'next': next_url})
 
 
+@require_POST
 def logout_view(request):
     """
-    نمای خروج کاربر از سامانه.
+    نمای خروج کاربر از سامانه (فقط با متد POST جهت جلوگیری از CSRF).
     """
     if request.user.is_authenticated:
         logout(request)

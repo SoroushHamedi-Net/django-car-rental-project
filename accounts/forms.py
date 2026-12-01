@@ -4,9 +4,34 @@ from django.core.exceptions import ValidationError
 from .models import CustomUser
 
 
+def _validate_phone_number(phone, exclude_pk=None):
+    """اعتبارسنجی مشترک فرمت و یکتایی شماره تماس."""
+    if not phone:
+        return phone
+    phone = phone.strip()
+    if not phone.isdigit() or len(phone) < 10 or len(phone) > 15:
+        raise ValidationError('شماره تماس معتبر نیست (باید عددی بین ۱۰ تا ۱۵ رقم باشد).')
+    qs = CustomUser.objects.filter(phone_number=phone)
+    if exclude_pk is not None:
+        qs = qs.exclude(pk=exclude_pk)
+    if qs.exists():
+        raise ValidationError('این شماره تماس قبلاً در سامانه ثبت شده است.')
+    return phone
+
+
+def _validate_national_code(code):
+    """اعتبارسنجی مشترک فرمت ۱۰ رقمی کد ملی."""
+    if not code:
+        return None
+    code = code.strip()
+    if not code.isdigit() or len(code) != 10:
+        raise ValidationError('کد ملی باید دقیقاً ۱۰ رقم عددی باشد.')
+    return code
+
+
 class UserRegistrationForm(UserCreationForm):
     """
-    فرم ثبت‌نام کاربر جدید با پشتیبانی از نقش کاربری، شماره تماس و کد ملی.
+    فرم ثبت‌نام مشتری جدید با شماره تماس و کد ملی؛ نقش کاربر به صورت امن روی CUSTOMER تنظیم می‌شود.
     """
     email = forms.EmailField(
         required=True,
@@ -37,12 +62,6 @@ class UserRegistrationForm(UserCreationForm):
         label='کد ملی',
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'کد ملی ۱۰ رقمی (اختیاری)', 'dir': 'ltr'})
     )
-    role = forms.ChoiceField(
-        choices=CustomUser.ROLE_CHOICES,
-        initial='CUSTOMER',
-        label='نقش کاربری',
-        widget=forms.Select(attrs={'class': 'form-select'})
-    )
 
     class Meta:
         model = CustomUser
@@ -53,37 +72,31 @@ class UserRegistrationForm(UserCreationForm):
             'email',
             'phone_number',
             'national_code',
-            'role',
         )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields['username'].widget.attrs.update({'class': 'form-control', 'placeholder': 'نام کاربری انگلیسی', 'dir': 'ltr'})
         self.fields['username'].label = 'نام کاربری'
-        if 'password_1' in self.fields:
-            self.fields['password_1'].widget.attrs.update({'class': 'form-control', 'placeholder': 'رمز عبور امن', 'dir': 'ltr'})
-            self.fields['password_1'].label = 'رمز عبور'
-        if 'password_2' in self.fields:
-            self.fields['password_2'].widget.attrs.update({'class': 'form-control', 'placeholder': 'تکرار رمز عبور', 'dir': 'ltr'})
-            self.fields['password_2'].label = 'تکرار رمز عبور'
+        if 'password1' in self.fields:
+            self.fields['password1'].widget.attrs.update({'class': 'form-control', 'placeholder': 'رمز عبور امن', 'dir': 'ltr'})
+            self.fields['password1'].label = 'رمز عبور'
+        if 'password2' in self.fields:
+            self.fields['password2'].widget.attrs.update({'class': 'form-control', 'placeholder': 'تکرار رمز عبور', 'dir': 'ltr'})
+            self.fields['password2'].label = 'تکرار رمز عبور'
 
     def clean_phone_number(self):
-        phone = self.cleaned_data.get('phone_number')
-        if phone:
-            phone = phone.strip()
-            if not phone.isdigit() or len(phone) < 10 or len(phone) > 15:
-                raise ValidationError('شماره تماس معتبر نیست (باید عددی بین ۱۰ تا ۱۵ رقم باشد).')
-            if CustomUser.objects.filter(phone_number=phone).exists():
-                raise ValidationError('این شماره تماس قبلاً در سامانه ثبت شده است.')
-        return phone
+        return _validate_phone_number(self.cleaned_data.get('phone_number'))
 
     def clean_national_code(self):
-        code = self.cleaned_data.get('national_code')
-        if code:
-            code = code.strip()
-            if not code.isdigit() or len(code) != 10:
-                raise ValidationError('کد ملی باید دقیقاً ۱۰ رقم عددی باشد.')
-        return code
+        return _validate_national_code(self.cleaned_data.get('national_code'))
+
+    def save(self, commit=True):
+        user = super().save(commit=False)
+        user.role = 'CUSTOMER'
+        if commit:
+            user.save()
+        return user
 
 
 class UserLoginForm(AuthenticationForm):
@@ -123,10 +136,7 @@ class ProfileUpdateForm(forms.ModelForm):
         }
 
     def clean_phone_number(self):
-        phone = self.cleaned_data.get('phone_number')
-        if phone:
-            phone = phone.strip()
-            exists = CustomUser.objects.filter(phone_number=phone).exclude(pk=self.instance.pk).exists()
-            if exists:
-                raise ValidationError('این شماره همراه توسط کاربر دیگری ثبت شده است.')
-        return phone
+        return _validate_phone_number(self.cleaned_data.get('phone_number'), exclude_pk=self.instance.pk)
+
+    def clean_national_code(self):
+        return _validate_national_code(self.cleaned_data.get('national_code'))
