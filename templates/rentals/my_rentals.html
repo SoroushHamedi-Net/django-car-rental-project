@@ -97,7 +97,7 @@
                                 {% endif %}
                             </td>
                             <td class="text-center">
-                                {% if contract.status == 'PENDING' or contract.status == 'APPROVED' %}
+                                {% if contract.can_cancel %}
                                     <form method="post" action="{% url 'rentals:cancel_request' contract.pk %}" onsubmit="return confirm('آیا از لغو این قرارداد اطمینان دارید؟');">
                                         {% csrf_token %}
                                         <button type="submit" class="btn btn-outline-danger btn-sm" title="لغو رزرو">

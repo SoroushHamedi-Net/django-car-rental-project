@@ -1,4 +1,6 @@
 from django import forms
+from django.core.exceptions import ValidationError
+from django.utils import timezone
 from .models import Car, CarBrand
 
 
@@ -24,9 +26,9 @@ class CarForm(forms.ModelForm):
         widgets = {
             'brand': forms.Select(attrs={'class': 'form-select'}),
             'model_name': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'مثال: سوناتا YF، کمری، ۲۰۶'}),
-            'year': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'مثال: ۱۴۰۱ یا ۲۰۲۲'}),
-            'daily_price': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'نرخ به تومان'}),
-            'capacity': forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': 15}),
+            'year': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'مثال: ۲۰۲۲'}),
+            'daily_price': forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'نرخ به تومان', 'min': 1}),
+            'capacity': forms.NumberInput(attrs={'class': 'form-control', 'min': 1, 'max': 30}),
             'features': forms.Textarea(attrs={'class': 'form-control', 'rows': 3, 'placeholder': 'امکانات رفاهی و ایمنی خودرو'}),
             'status': forms.Select(attrs={'class': 'form-select'}),
             'pickup_address': forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'آدرس کامل دفتر یا پارکینگ تحویل'}),
@@ -47,6 +49,36 @@ class CarForm(forms.ModelForm):
             'longitude': 'طول جغرافیایی (Longitude)',
             'image': 'تصویر شاخص خودرو',
         }
+
+    def clean_year(self):
+        year = self.cleaned_data.get('year')
+        if year is not None and not (1350 <= year <= 2100):
+            raise ValidationError('سال ساخت وارد شده معتبر نیست.')
+        return year
+
+    def clean_daily_price(self):
+        price = self.cleaned_data.get('daily_price')
+        if price is not None and price <= 0:
+            raise ValidationError('قیمت اجاره روزانه باید بزرگ‌تر از صفر باشد.')
+        return price
+
+    def clean_capacity(self):
+        capacity = self.cleaned_data.get('capacity')
+        if capacity is not None and not (1 <= capacity <= 30):
+            raise ValidationError('ظرفیت سرنشین باید بین ۱ تا ۳۰ نفر باشد.')
+        return capacity
+
+    def clean_latitude(self):
+        lat = self.cleaned_data.get('latitude')
+        if lat is not None and not (-90 <= lat <= 90):
+            raise ValidationError('عرض جغرافیایی باید بین ۹۰- تا ۹۰+ باشد.')
+        return lat
+
+    def clean_longitude(self):
+        lng = self.cleaned_data.get('longitude')
+        if lng is not None and not (-180 <= lng <= 180):
+            raise ValidationError('طول جغرافیایی باید بین ۱۸۰- تا ۱۸۰+ باشد.')
+        return lng
 
 
 class CarStatusUpdateForm(forms.ModelForm):
@@ -103,6 +135,22 @@ class CarSearchFilterForm(forms.Form):
         label='تاریخ عودت (پایان)',
         widget=forms.DateInput(attrs={'class': 'form-control', 'type': 'date'})
     )
+
+    def clean(self):
+        cleaned_data = super().clean()
+        start_date = cleaned_data.get('start_date')
+        end_date = cleaned_data.get('end_date')
+
+        if bool(start_date) != bool(end_date):
+            raise ValidationError('برای جستجو بر اساس تاریخ، هر دو تاریخ تحویل و عودت را وارد کنید.')
+
+        if start_date and end_date:
+            if start_date < timezone.localdate():
+                self.add_error('start_date', 'تاریخ تحویل نمی‌تواند در گذشته باشد.')
+            if end_date <= start_date:
+                self.add_error('end_date', 'تاریخ عودت باید بعد از تاریخ تحویل باشد.')
+
+        return cleaned_data
 
 
 class BrandForm(forms.ModelForm):

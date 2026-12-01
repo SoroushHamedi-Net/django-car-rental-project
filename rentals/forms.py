@@ -39,17 +39,13 @@ class RentalRequestForm(forms.ModelForm):
                 self.add_error('end_date', 'تاریخ پایان اجاره باید حداقل یک روز بعد از تاریخ شروع باشد.')
 
             if self.car:
-                # بررسی هم‌پوشانی تاریخی با قراردادهای تأیید شده یا در حال بررسی دیگر
-                overlapping = RentalContract.objects.filter(
-                    car=self.car,
-                    status__in=['PENDING', 'APPROVED'],
-                    start_date__lte=end_date,
-                    end_date__gte=start_date
-                )
-                if self.instance.pk:
-                    overlapping = overlapping.exclude(pk=self.instance.pk)
-
-                if overlapping.exists():
+                if self.car.status == 'MAINTENANCE':
+                    raise forms.ValidationError(
+                        'این خودرو در حال حاضر در دست تعمیر است و امکان ثبت درخواست برای آن وجود ندارد.'
+                    )
+                if RentalContract.objects.overlapping_for_car(
+                    self.car, start_date, end_date, exclude_pk=self.instance.pk
+                ).exists():
                     raise forms.ValidationError(
                         'این خودرو در بازه زمانی انتخابی قبلاً رزرو شده است یا در حال بررسی می‌باشد. لطفاً تاریخ دیگری انتخاب کنید.'
                     )

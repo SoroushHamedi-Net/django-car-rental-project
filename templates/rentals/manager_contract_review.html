@@ -82,8 +82,17 @@
                     <i class="bi bi-check-circle-fill text-success"></i> ثبت تصمیم مدیر
                 </h5>
 
+                {% if contract.status == 'PENDING' %}
                 <form method="post" novalidate>
                     {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger small py-2">
+                            {% for error in form.non_field_errors %}
+                                <div>{{ error }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
 
                     <div class="mb-3">
                         <label class="form-label small fw-bold">{{ form.status.label }} <span class="text-danger">*</span></label>
@@ -102,7 +111,7 @@
                     </div>
 
                     <div class="alert alert-info small py-2 mb-3">
-                        <i class="bi bi-shield-lock me-1"></i> در صورت «تأیید درخواست»، وضعیت خودرو به طور خودکار به اجاره شده تغییر خواهد کرد.
+                        <i class="bi bi-shield-lock me-1"></i> در صورت «تأیید درخواست»، در بازه شروع فعال وضعیت خودرو به اجاره شده تغییر خواهد کرد.
                     </div>
 
                     <div class="d-flex justify-content-between pt-2">
@@ -112,6 +121,18 @@
                         </button>
                     </div>
                 </form>
+                {% else %}
+                    <div class="alert alert-secondary small mb-3">
+                        <i class="bi bi-info-circle me-1"></i> این قرارداد در وضعیت «{{ contract.get_status_display }}» نهایی شده است و دیگر قابل تغییر نیست.
+                    </div>
+                    {% if contract.manager_note %}
+                        <div class="p-3 bg-light rounded-3 small mb-3">
+                            <strong>یادداشت ثبت‌شده مدیر:</strong>
+                            <p class="mb-0 mt-1 text-secondary">{{ contract.manager_note }}</p>
+                        </div>
+                    {% endif %}
+                    <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-outline-secondary w-100">بازگشت به لیست قراردادها</a>
+                {% endif %}
             </div>
         </div>
     </div>

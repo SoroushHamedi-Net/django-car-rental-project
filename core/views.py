@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from django.db.models import Count, Q
 from fleet.models import Car, CarBrand
 from rentals.models import RentalContract
 from fleet.forms import CarSearchFilterForm
@@ -12,8 +13,10 @@ def home_view(request):
     brands = CarBrand.objects.all()[:8]
 
     # آمار کلیدی سامانه
-    total_cars_count = Car.objects.count()
-    available_cars_count = Car.objects.filter(status='AVAILABLE').count()
+    car_stats = Car.objects.aggregate(
+        total=Count('id'),
+        available=Count('id', filter=Q(status='AVAILABLE')),
+    )
     total_rentals_count = RentalContract.objects.count()
 
     search_form = CarSearchFilterForm()
@@ -21,8 +24,8 @@ def home_view(request):
     context = {
         'featured_cars': featured_cars,
         'brands': brands,
-        'total_cars_count': total_cars_count,
-        'available_cars_count': available_cars_count,
+        'total_cars_count': car_stats['total'],
+        'available_cars_count': car_stats['available'],
         'total_rentals_count': total_rentals_count,
         'search_form': search_form,
     }

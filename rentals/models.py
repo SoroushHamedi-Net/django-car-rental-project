@@ -6,6 +6,33 @@ from django.utils import timezone
 from fleet.models import Car
 
 
+class RentalContractQuerySet(models.QuerySet):
+    """کوئری‌های مشترک دامنه قراردادها برای جلوگیری از تکرار منطق تداخل زمانی."""
+
+    def active_blocking(self):
+        return self.filter(status__in=['PENDING', 'APPROVED'])
+
+    def overlapping_dates(self, start_date, end_date):
+        return self.filter(start_date__lt=end_date, end_date__gt=start_date)
+
+    def overlapping_for_car(self, car, start_date, end_date, exclude_pk=None):
+        qs = self.active_blocking().filter(car=car).overlapping_dates(start_date, end_date)
+        if exclude_pk is not None:
+            qs = qs.exclude(pk=exclude_pk)
+        return qs
+
+    def active_approved_on(self, car, on_date, exclude_pk=None):
+        qs = self.filter(
+            car=car,
+            status='APPROVED',
+            start_date__lte=on_date,
+            end_date__gt=on_date,
+        )
+        if exclude_pk is not None:
+            qs = qs.exclude(pk=exclude_pk)
+        return qs
+
+
 class RentalContract(models.Model):
     """
     قرارداد و درخواست اجاره خودرو شامل اعتبارسنجی تداخل تاریخی،
@@ -82,6 +109,8 @@ class RentalContract(models.Model):
         verbose_name='زمان آخرین تغییر'
     )
 
+    objects = RentalContractQuerySet.as_manager()
+
     class Meta:
         verbose_name = 'قرارداد اجاره'
         verbose_name_plural = 'قراردادهای اجاره'
@@ -97,9 +126,43 @@ class RentalContract(models.Model):
             return max(delta, 1)
         return 1
 
+    @property
+    def can_cancel(self):
+        return self.status in ('PENDING', 'APPROVED') and bool(self.start_date) and self.start_date > timezone.localdate()
+
+    @classmethod
+    def sync_car_status(cls, car, exclude_pk=None):
+        """همگام‌سازی وضعیت عملیاتی خودرو بر اساس قراردادهای تاییدشده فعال در روز جاری."""
+        if car.status == 'MAINTENANCE':
+            return
+        today = timezone.localdate()
+        has_active_rental = cls.objects.active_approved_on(car, today, exclude_pk=exclude_pk).exists()
+        target_status = 'RENTED' if has_active_rental else 'AVAILABLE'
+        if car.status != target_status and (has_active_rental or car.status == 'RENTED'):
+            car.status = target_status
+            car.save(update_fields=['status', 'updated_at'])
+
+    def _get_car(self):
+        try:
+            return self.car
+        except (RentalContract.car.RelatedObjectDoesNotExist, AttributeError):
+            return None
+
+    def _populate_pricing(self):
+        car = self._get_car()
+        if car and not self.daily_rate_snapshot:
+            self.daily_rate_snapshot = car.daily_price
+        if self.start_date and self.end_date and self.daily_rate_snapshot is not None:
+            days = (self.end_date - self.start_date).days
+            self.total_price = max(days, 1) * self.daily_rate_snapshot
+
+    def clean_fields(self, exclude=None):
+        self._populate_pricing()
+        super().clean_fields(exclude=exclude)
+
     def clean(self):
         """
-        اعتبارسنجی در سطح مدل برای جلوگیری از تناقض تاریخ‌ها و هم‌پوشانی رزرواسیون‌ها.
+        اعتبارسنجی در سطح مدل برای جلوگیری از تناقض تاریخ‌ها، وضعیت تعمیرگاه و هم‌پوشانی رزرواسیون‌ها.
         """
         super().clean()
         today = timezone.localdate()
@@ -111,47 +174,28 @@ class RentalContract(models.Model):
             if self.end_date <= self.start_date:
                 raise ValidationError({'end_date': 'تاریخ پایان اجاره باید بعد از تاریخ شروع باشد.'})
 
-            # بررسی تداخل زمانی با سایر قراردادهای فعال یا تایید شده برای همین خودرو
-            car = None
-            try:
-                car = self.car
-            except (RentalContract.car.RelatedObjectDoesNotExist, AttributeError):
-                car = None
-
+            car = self._get_car()
             if car:
-                overlapping_contracts = RentalContract.objects.filter(
-                    car=car,
-                    status__in=['PENDING', 'APPROVED'],
-                    start_date__lte=self.end_date,
-                    end_date__gte=self.start_date
-                )
+                if car.status == 'MAINTENANCE' and self.status in ('PENDING', 'APPROVED'):
+                    raise ValidationError('این خودرو در حال حاضر در دست تعمیر است و امکان رزرو آن وجود ندارد.')
 
-                if self.pk:
-                    overlapping_contracts = overlapping_contracts.exclude(pk=self.pk)
-
-                if overlapping_contracts.exists():
-                    raise ValidationError(
-                        'این خودرو در بازه زمانی انتخابی قبلاً رزرو شده است یا در حال بررسی می‌باشد. لطفاً تاریخ‌های دیگری انتخاب کنید.'
-                    )
+                if self.status in ('PENDING', 'APPROVED'):
+                    if RentalContract.objects.overlapping_for_car(
+                        car, self.start_date, self.end_date, exclude_pk=self.pk
+                    ).exists():
+                        raise ValidationError(
+                            'این خودرو در بازه زمانی انتخابی قبلاً رزرو شده است یا در حال بررسی می‌باشد. لطفاً تاریخ‌های دیگری انتخاب کنید.'
+                        )
 
     def save(self, *args, **kwargs):
         # تولید کد یکتای قرارداد در صورت عدم وجود
         if not self.contract_code:
-            short_id = uuid.uuid4().hex[:8].upper()
-            self.contract_code = f"CR-{short_id}"
+            code = f"CR-{uuid.uuid4().hex[:8].upper()}"
+            while RentalContract.objects.filter(contract_code=code).exists():
+                code = f"CR-{uuid.uuid4().hex[:8].upper()}"
+            self.contract_code = code
 
         # محاسبه خودکار نرخ اسنپ‌شات و مبلغ کل بر اساس تعداد روزها
-        car = None
-        try:
-            car = self.car
-        except (RentalContract.car.RelatedObjectDoesNotExist, AttributeError):
-            car = None
-
-        if car and not self.daily_rate_snapshot:
-            self.daily_rate_snapshot = car.daily_price
-
-        if self.start_date and self.end_date and self.daily_rate_snapshot:
-            days = (self.end_date - self.start_date).days
-            self.total_price = max(days, 1) * self.daily_rate_snapshot
+        self._populate_pricing()
 
         super().save(*args, **kwargs)
