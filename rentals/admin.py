@@ -14,6 +14,5 @@ class RentalContractAdmin(admin.ModelAdmin):
         'customer__last_name', 'customer__phone_number', 'car__model_name',
         'car__brand__name'
     )
-    list_editable = ('status',)
     readonly_fields = ('contract_code', 'daily_rate_snapshot', 'total_price', 'created_at', 'updated_at')
     ordering = ('-created_at',)
