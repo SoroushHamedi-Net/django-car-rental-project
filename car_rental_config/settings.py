@@ -5,21 +5,24 @@ Configured for Car Rental Management System with PostgreSQL.
 
 from pathlib import Path
 from decouple import config, Csv
-from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = config('DEBUG', default=True, cast=bool)
+DEBUG = config('DEBUG', default=False, cast=bool)
 
 # SECURITY WARNING: keep the secret key used in production secret!
-_DEV_FALLBACK_SECRET = 'django-insecure-car-rental-dev-only-key-change-in-prod-2026!'
-SECRET_KEY = config('SECRET_KEY', default=_DEV_FALLBACK_SECRET if DEBUG else '')
-if not SECRET_KEY:
-    raise ImproperlyConfigured('SECRET_KEY environment variable must be set when DEBUG=False.')
+SECRET_KEY = config('SECRET_KEY')
 
 ALLOWED_HOSTS = config('ALLOWED_HOSTS', default='localhost,127.0.0.1', cast=Csv())
+
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
 
 
 # Application definition
@@ -70,8 +73,9 @@ TEMPLATES = [
 WSGI_APPLICATION = 'car_rental_config.wsgi.application'
 
 
-# Custom User Model
+# Custom User Model & Authentication
 AUTH_USER_MODEL = 'accounts.CustomUser'
+LOGIN_URL = 'accounts:login'
 
 
 # Database - PostgreSQL
@@ -82,7 +86,7 @@ DATABASES = {
         'ENGINE': 'django.db.backends.postgresql',
         'NAME': config('DB_NAME', default='car_rental_db'),
         'USER': config('DB_USER', default='postgres'),
-        'PASSWORD': config('DB_PASSWORD', default='12345'),
+        'PASSWORD': config('DB_PASSWORD'),
         'HOST': config('DB_HOST', default='127.0.0.1'),
         'PORT': config('DB_PORT', default='5432'),
     }
