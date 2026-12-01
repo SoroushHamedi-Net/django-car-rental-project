@@ -6,6 +6,11 @@ from django.utils import timezone
 from fleet.models import Car
 
 
+MAX_RENTAL_DAYS = 30
+MAX_ADVANCE_DAYS = 180
+MAX_PENDING_PER_USER = 3
+
+
 class RentalContractQuerySet(models.QuerySet):
     """کوئری‌های مشترک دامنه قراردادها برای جلوگیری از تکرار منطق تداخل زمانی."""
 
@@ -54,13 +59,13 @@ class RentalContract(models.Model):
     )
     customer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='rentals',
         verbose_name='مشتری'
     )
     car = models.ForeignKey(
         Car,
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name='rental_contracts',
         verbose_name='خودرو مورد اجاره'
     )
@@ -115,6 +120,9 @@ class RentalContract(models.Model):
         verbose_name = 'قرارداد اجاره'
         verbose_name_plural = 'قراردادهای اجاره'
         ordering = ['-created_at']
+        indexes = [
+            models.Index(fields=['car', 'status', 'start_date', 'end_date'], name='rental_overlap_idx'),
+        ]
 
     def __str__(self):
         return f"قرارداد {self.contract_code} - {self.car} ({self.get_status_display()})"
@@ -133,6 +141,7 @@ class RentalContract(models.Model):
     @classmethod
     def sync_car_status(cls, car, exclude_pk=None):
         """همگام‌سازی وضعیت عملیاتی خودرو بر اساس قراردادهای تاییدشده فعال در روز جاری."""
+        car.refresh_from_db(fields=['status'])
         if car.status == 'MAINTENANCE':
             return
         today = timezone.localdate()
@@ -162,17 +171,39 @@ class RentalContract(models.Model):
 
     def clean(self):
         """
-        اعتبارسنجی در سطح مدل برای جلوگیری از تناقض تاریخ‌ها، وضعیت تعمیرگاه و هم‌پوشانی رزرواسیون‌ها.
+        اعتبارسنجی در سطح مدل برای جلوگیری از تناقض تاریخ‌ها، محدودیت مدت و بازه رزرو، وضعیت تعمیرگاه و هم‌پوشانی.
         """
         super().clean()
         today = timezone.localdate()
 
-        if self.start_date and self.start_date < today and not self.pk:
-            raise ValidationError({'start_date': 'تاریخ شروع نمی‌تواند در گذشته باشد.'})
+        if self.start_date:
+            if self.start_date < today:
+                if not self.pk:
+                    raise ValidationError({'start_date': 'تاریخ شروع نمی‌تواند در گذشته باشد.'})
+                if self.status == 'APPROVED':
+                    prev_status = (
+                        RentalContract.objects.filter(pk=self.pk)
+                        .values_list('status', flat=True)
+                        .first()
+                    )
+                    if prev_status == 'PENDING':
+                        raise ValidationError(
+                            'تاریخ شروع این درخواست گذشته است و امکان تأیید آن وجود ندارد.'
+                        )
+
+            if (self.start_date - today).days > MAX_ADVANCE_DAYS:
+                raise ValidationError(
+                    {'start_date': f'رزرو خودرو حداکثر تا {MAX_ADVANCE_DAYS} روز آینده امکان‌پذیر است.'}
+                )
 
         if self.start_date and self.end_date:
             if self.end_date <= self.start_date:
                 raise ValidationError({'end_date': 'تاریخ پایان اجاره باید بعد از تاریخ شروع باشد.'})
+
+            if (self.end_date - self.start_date).days > MAX_RENTAL_DAYS:
+                raise ValidationError(
+                    {'end_date': f'حداکثر مدت مجاز هر قرارداد اجاره {MAX_RENTAL_DAYS} روز است.'}
+                )
 
             car = self._get_car()
             if car:
@@ -199,3 +230,5 @@ class RentalContract(models.Model):
         self._populate_pricing()
 
         super().save(*args, **kwargs)
+        if self.car_id:
+            RentalContract.sync_car_status(self.car)

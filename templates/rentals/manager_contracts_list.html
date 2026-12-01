@@ -90,9 +90,19 @@
                                 {% endif %}
                             </td>
                             <td class="text-center">
-                                <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn {% if contract.status == 'PENDING' %}btn-primary{% else %}btn-slate{% endif %} btn-sm px-3">
-                                    <i class="bi bi-pencil-square me-1"></i> بررسی / تصمیم
-                                </a>
+                                {% if contract.status == 'PENDING' %}
+                                    <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-primary btn-sm px-3">
+                                        <i class="bi bi-pencil-square me-1"></i> بررسی / تصمیم
+                                    </a>
+                                {% elif contract.status == 'APPROVED' %}
+                                    <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-emerald btn-sm px-3">
+                                        <i class="bi bi-box-arrow-in-down me-1"></i> ثبت بازگشت / پایان
+                                    </a>
+                                {% else %}
+                                    <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-slate btn-sm px-3">
+                                        <i class="bi bi-eye me-1"></i> مشاهده جزئیات
+                                    </a>
+                                {% endif %}
                             </td>
                         </tr>
                     {% empty %}

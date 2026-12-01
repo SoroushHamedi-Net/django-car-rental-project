@@ -121,6 +121,40 @@
                         </button>
                     </div>
                 </form>
+                {% elif contract.status == 'APPROVED' %}
+                    {% if contract.manager_note %}
+                        <div class="p-3 bg-light border rounded-3 small mb-3">
+                            <strong>یادداشت ثبت‌شده مدیر:</strong>
+                            <p class="mb-0 mt-1 text-secondary">{{ contract.manager_note|linebreaksbr }}</p>
+                        </div>
+                    {% endif %}
+
+                    <div class="alert bg-royal-tint border border-primary-subtle small rounded-3 mb-3">
+                        <i class="bi bi-car-front-fill text-royal me-1"></i>
+                        <strong>ثبت بازگشت خودرو و پایان قرارداد:</strong>
+                        پس از تحویل خودرو توسط مشتری و انجام بازرسی فنی، وضعیت نهایی خودرو را مشخص و قرارداد را ببندید.
+                    </div>
+
+                    <form method="post" action="{% url 'rentals:complete_rental' contract.pk %}" novalidate id="return-form">
+                        {% csrf_token %}
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">{{ return_form.car_status.label }} <span class="text-danger">*</span></label>
+                            {{ return_form.car_status }}
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label small fw-bold">{{ return_form.manager_note.label }}</label>
+                            {{ return_form.manager_note }}
+                        </div>
+
+                        <div class="d-flex justify-content-between gap-2 pt-2">
+                            <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-slate px-4">بازگشت</a>
+                            <button type="submit" class="btn btn-primary px-4 py-2 fw-bold shadow-sm">
+                                <i class="bi bi-check2-all me-1"></i> ثبت بازگشت و پایان قرارداد
+                            </button>
+                        </div>
+                    </form>
                 {% else %}
                     <div class="alert alert-secondary small mb-3 rounded-3">
                         <i class="bi bi-info-circle me-1"></i> این قرارداد در وضعیت «{{ contract.get_status_display }}» نهایی شده است و دیگر قابل تغییر نیست.
@@ -128,7 +162,7 @@
                     {% if contract.manager_note %}
                         <div class="p-3 bg-light border rounded-3 small mb-3">
                             <strong>یادداشت ثبت‌شده مدیر:</strong>
-                            <p class="mb-0 mt-1 text-secondary">{{ contract.manager_note }}</p>
+                            <p class="mb-0 mt-1 text-secondary">{{ contract.manager_note|linebreaksbr }}</p>
                         </div>
                     {% endif %}
                     <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-slate w-100 py-2">بازگشت به لیست قراردادها</a>

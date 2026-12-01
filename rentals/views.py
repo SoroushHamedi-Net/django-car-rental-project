@@ -8,8 +8,8 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from accounts.decorators import manager_required
 from fleet.models import Car
-from .models import RentalContract
-from .forms import RentalRequestForm, ManagerDecisionForm
+from .models import MAX_PENDING_PER_USER, RentalContract
+from .forms import ManagerDecisionForm, ManagerReturnForm, RentalRequestForm
 
 
 @login_required
@@ -24,13 +24,18 @@ def create_rental_request_view(request, car_id):
         return redirect('fleet:car_detail', pk=car.pk)
 
     if request.method == 'POST':
-        form = RentalRequestForm(request.POST, car=car)
+        form = RentalRequestForm(request.POST, car=car, user=request.user)
         if form.is_valid():
             try:
                 with transaction.atomic():
                     locked_car = Car.objects.select_for_update().get(pk=car.pk)
                     if locked_car.status == 'MAINTENANCE':
                         raise ValidationError('این خودرو در حال حاضر در دست تعمیر است و قابل اجاره نمی‌باشد.')
+
+                    if RentalContract.objects.filter(customer=request.user, status='PENDING').count() >= MAX_PENDING_PER_USER:
+                        raise ValidationError(
+                            f'شما حداکثر مجاز به داشتن {MAX_PENDING_PER_USER} درخواست همزمان در انتظار بررسی هستید.'
+                        )
 
                     contract = form.save(commit=False)
                     contract.car = locked_car
@@ -110,7 +115,6 @@ def cancel_rental_request_view(request, pk):
 
         contract.status = 'CANCELLED'
         contract.save(update_fields=['status', 'updated_at'])
-        RentalContract.sync_car_status(contract.car, exclude_pk=contract.pk)
 
     messages.success(request, f'قرارداد {contract.contract_code} با موفقیت توسط شما لغو گردید.')
     return redirect('rentals:my_rentals')
@@ -179,6 +183,8 @@ def manager_contract_review_view(request, pk):
                     locked_contract.reviewed_by = request.user
 
                     if new_status == 'APPROVED':
+                        if locked_contract.start_date < timezone.localdate():
+                            raise ValidationError('تاریخ شروع این قرارداد در گذشته است و امکان تأیید آن وجود ندارد.')
                         if locked_car.status == 'MAINTENANCE':
                             raise ValidationError('خودرو در حال حاضر در دست تعمیر است و امکان تأیید این قرارداد وجود ندارد.')
                         if RentalContract.objects.overlapping_for_car(
@@ -190,11 +196,11 @@ def manager_contract_review_view(request, pk):
                             raise ValidationError('این خودرو در بازه انتخابی با قرارداد دیگری تداخل زمانی دارد.')
 
                     locked_contract.save()
-                    RentalContract.sync_car_status(locked_car)
             except ValidationError as exc:
+                contract.refresh_from_db()
                 for msg in exc.messages:
                     form.add_error(None, msg)
-                messages.error(request, 'امکان تأیید قرارداد به دلیل تداخل یا وضعیت خودرو وجود ندارد.')
+                messages.error(request, 'امکان تأیید قرارداد به دلیل تداخل، تاریخ گذشته یا وضعیت خودرو وجود ندارد.')
                 return render(request, 'rentals/manager_contract_review.html', {
                     'contract': contract,
                     'form': form,
@@ -206,6 +212,7 @@ def manager_contract_review_view(request, pk):
             )
             return redirect('rentals:manager_contracts_list')
         else:
+            contract.refresh_from_db()
             messages.error(request, 'لطفاً خطاهای فرم بررسی را اصلاح فرمایید.')
     else:
         form = ManagerDecisionForm(instance=contract)
@@ -213,4 +220,57 @@ def manager_contract_review_view(request, pk):
     return render(request, 'rentals/manager_contract_review.html', {
         'contract': contract,
         'form': form,
+        'return_form': ManagerReturnForm() if contract.status == 'APPROVED' else None,
     })
+
+
+@manager_required(redirect_to='core:home', error_message='دسترسی غیرمجاز: این عملیات مخصوص مدیران سامانه است.')
+@require_POST
+def complete_rental_view(request, pk):
+    """
+    ثبت بازگشت خودرو، بازرسی فنی (سالم یا نیازمند تعمیرگاه) و بستن قرارداد به وضعیت COMPLETED.
+    """
+    form = ManagerReturnForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, 'اطلاعات بازرسی ارسال‌شده معتبر نیست.')
+        return redirect('rentals:manager_contract_review', pk=pk)
+
+    inspection_status = form.cleaned_data['car_status']
+    inspection_note = (form.cleaned_data.get('manager_note') or '').strip()
+
+    with transaction.atomic():
+        contract = get_object_or_404(
+            RentalContract.objects.select_for_update().select_related('car'),
+            pk=pk,
+        )
+        if contract.status != 'APPROVED':
+            messages.warning(request, 'تنها قراردادهای تأییدشده (فعال) امکان ثبت بازگشت و اتمام دارند.')
+            return redirect('rentals:manager_contract_review', pk=contract.pk)
+
+        locked_car = Car.objects.select_for_update().get(pk=contract.car_id)
+
+        contract.status = 'COMPLETED'
+        if not contract.reviewed_by:
+            contract.reviewed_by = request.user
+        if inspection_note:
+            if contract.manager_note:
+                contract.manager_note = f"{contract.manager_note}\n[گزارش تحویل خودرو]: {inspection_note}"
+            else:
+                contract.manager_note = inspection_note
+        contract.save()
+
+        if inspection_status == 'MAINTENANCE':
+            locked_car.status = 'MAINTENANCE'
+            locked_car.save(update_fields=['status', 'updated_at'])
+        else:
+            has_other_active = RentalContract.objects.active_approved_on(
+                locked_car, timezone.localdate(), exclude_pk=contract.pk
+            ).exists()
+            locked_car.status = 'RENTED' if has_other_active else 'AVAILABLE'
+            locked_car.save(update_fields=['status', 'updated_at'])
+
+    messages.success(
+        request,
+        f'بازگشت خودرو ثبت و قرارداد {contract.contract_code} با وضعیت «پایان یافته» بسته شد. وضعیت خودرو: «{locked_car.get_status_display()}».'
+    )
+    return redirect('rentals:manager_contracts_list')

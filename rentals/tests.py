@@ -7,8 +7,14 @@ from django.urls import reverse
 from django.utils import timezone
 from accounts.models import CustomUser
 from fleet.models import CarBrand, Car
-from .models import RentalContract
-from .views import create_rental_request_view
+from .forms import RentalRequestForm
+from .models import (
+    MAX_ADVANCE_DAYS,
+    MAX_PENDING_PER_USER,
+    MAX_RENTAL_DAYS,
+    RentalContract,
+)
+from .views import create_rental_request_view, manager_contract_review_view
 
 
 class RentalWorkflowTests(TestCase):
@@ -193,3 +199,191 @@ class RentalWorkflowTests(TestCase):
         self.assertEqual(resp.url, reverse('rentals:manager_contract_review', args=[cancelled.pk]))
         cancelled.refresh_from_db()
         self.assertEqual(cancelled.status, 'CANCELLED')
+
+    def test_rental_duration_and_advance_booking_limits_enforced(self):
+        today = timezone.localdate()
+        # بیش از ۳۰ روز باید هم در مدل و هم در فرم رد شود
+        too_long_form = RentalRequestForm(
+            data={
+                'start_date': (today + timedelta(days=1)).isoformat(),
+                'end_date': (today + timedelta(days=MAX_RENTAL_DAYS + 2)).isoformat(),
+            },
+            car=self.car,
+            user=self.customer1,
+        )
+        self.assertFalse(too_long_form.is_valid())
+        self.assertIn('end_date', too_long_form.errors)
+
+        too_long_model = RentalContract(
+            customer=self.customer1,
+            car=self.car,
+            start_date=today + timedelta(days=1),
+            end_date=today + timedelta(days=MAX_RENTAL_DAYS + 2),
+        )
+        with self.assertRaises(ValidationError):
+            too_long_model.full_clean()
+
+        # رزرو دورتر از ۱۸۰ روز باید رد شود
+        too_far_form = RentalRequestForm(
+            data={
+                'start_date': (today + timedelta(days=MAX_ADVANCE_DAYS + 1)).isoformat(),
+                'end_date': (today + timedelta(days=MAX_ADVANCE_DAYS + 3)).isoformat(),
+            },
+            car=self.car,
+            user=self.customer1,
+        )
+        self.assertFalse(too_far_form.is_valid())
+        self.assertIn('start_date', too_far_form.errors)
+
+        too_far_model = RentalContract(
+            customer=self.customer1,
+            car=self.car,
+            start_date=today + timedelta(days=MAX_ADVANCE_DAYS + 1),
+            end_date=today + timedelta(days=MAX_ADVANCE_DAYS + 3),
+        )
+        with self.assertRaises(ValidationError):
+            too_far_model.full_clean()
+
+    def test_max_pending_requests_per_user_enforced(self):
+        today = timezone.localdate()
+        for i in range(MAX_PENDING_PER_USER):
+            other_car = Car.objects.create(
+                brand=self.brand,
+                model_name=f'Elantra-{i}',
+                year=2021,
+                daily_price=2500000,
+                capacity=5,
+                status='AVAILABLE',
+            )
+            RentalContract.objects.create(
+                customer=self.customer1,
+                car=other_car,
+                start_date=today + timedelta(days=i + 1),
+                end_date=today + timedelta(days=i + 3),
+                status='PENDING',
+            )
+
+        form = RentalRequestForm(
+            data={
+                'start_date': (today + timedelta(days=10)).isoformat(),
+                'end_date': (today + timedelta(days=12)).isoformat(),
+            },
+            car=self.car,
+            user=self.customer1,
+        )
+        self.assertFalse(form.is_valid())
+        self.assertTrue(form.non_field_errors())
+
+    def test_sync_car_status_runs_automatically_on_contract_save(self):
+        today = timezone.localdate()
+        contract = RentalContract.objects.create(
+            customer=self.customer1,
+            car=self.car,
+            start_date=today,
+            end_date=today + timedelta(days=2),
+            status='APPROVED',
+        )
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.status, 'RENTED')
+
+        contract.status = 'COMPLETED'
+        contract.save()
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.status, 'AVAILABLE')
+
+    def test_cannot_approve_past_start_pending_contract_and_form_stays_pending(self):
+        today = timezone.localdate()
+        past_pending = RentalContract.objects.create(
+            customer=self.customer1,
+            car=self.car,
+            start_date=today - timedelta(days=2),
+            end_date=today + timedelta(days=2),
+            status='PENDING',
+        )
+
+        # اعتبارسنجی مدل باید تایید قرارداد با تاریخ شروع گذشته را رد کند
+        past_pending.status = 'APPROVED'
+        with self.assertRaises(ValidationError):
+            past_pending.clean()
+        past_pending.refresh_from_db()
+
+        # در نمای بررسی مدیر هم پس از خطای اعتبارسنجی، وضعیت باید همچنان PENDING نمایش داده شود
+        request = self.factory.post(
+            reverse('rentals:manager_contract_review', args=[past_pending.pk]),
+            data={'status': 'APPROVED', 'manager_note': 'تلاش برای تایید'},
+        )
+        SessionMiddleware(lambda r: None).process_request(request)
+        request.session.save()
+        MessageMiddleware(lambda r: None).process_request(request)
+        request.user = self.manager
+
+        resp = manager_contract_review_view(request, pk=past_pending.pk)
+        self.assertEqual(resp.status_code, 200)
+        past_pending.refresh_from_db()
+        self.assertEqual(past_pending.status, 'PENDING')
+        html = resp.content.decode('utf-8')
+        self.assertIn('id="decision-form"', html)
+
+    def test_complete_rental_workflow_sets_completed_and_target_car_status(self):
+        today = timezone.localdate()
+        active = RentalContract.objects.create(
+            customer=self.customer1,
+            car=self.car,
+            start_date=today,
+            end_date=today + timedelta(days=2),
+            status='APPROVED',
+        )
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.status, 'RENTED')
+
+        self.client.force_login(self.manager)
+        complete_url = reverse('rentals:complete_rental', args=[active.pk])
+        self.assertEqual(self.client.get(complete_url).status_code, 405)
+
+        # بازگشت با ارجاع به تعمیرگاه
+        resp_maint = self.client.post(
+            complete_url,
+            data={'car_status': 'MAINTENANCE', 'manager_note': 'نیاز به تعویض لنت'},
+        )
+        self.assertEqual(resp_maint.status_code, 302)
+        active.refresh_from_db()
+        self.car.refresh_from_db()
+        self.assertEqual(active.status, 'COMPLETED')
+        self.assertEqual(self.car.status, 'MAINTENANCE')
+        self.assertIn('نیاز به تعویض لنت', active.manager_note)
+
+        # قرارداد غیرفعال دیگر نمی‌تواند دوباره COMPLETED شود
+        pending = RentalContract.objects.create(
+            customer=self.customer2,
+            car=self.car,
+            start_date=today + timedelta(days=5),
+            end_date=today + timedelta(days=7),
+            status='PENDING',
+        )
+        resp_pending = self.client.post(
+            reverse('rentals:complete_rental', args=[pending.pk]),
+            data={'car_status': 'AVAILABLE'},
+        )
+        self.assertEqual(resp_pending.status_code, 302)
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, 'PENDING')
+
+        # بازگشت سالم خودرو به ناوگان
+        self.car.status = 'AVAILABLE'
+        self.car.save()
+        active2 = RentalContract.objects.create(
+            customer=self.customer2,
+            car=self.car,
+            start_date=today,
+            end_date=today + timedelta(days=1),
+            status='APPROVED',
+        )
+        resp_avail = self.client.post(
+            reverse('rentals:complete_rental', args=[active2.pk]),
+            data={'car_status': 'AVAILABLE', 'manager_note': 'خودرو کاملاً سالم تحویل شد'},
+        )
+        self.assertEqual(resp_avail.status_code, 302)
+        active2.refresh_from_db()
+        self.car.refresh_from_db()
+        self.assertEqual(active2.status, 'COMPLETED')
+        self.assertEqual(self.car.status, 'AVAILABLE')
