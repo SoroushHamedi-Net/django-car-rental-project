@@ -1,0 +1,58 @@
+<div class="card card-custom card-hover overflow-hidden">
+    <div class="row g-0 align-items-stretch">
+        <div class="col-md-4">
+            <div class="car-list-media h-100">
+                {% if car.image %}
+                    <img src="{{ car.image.url }}" alt="{{ car.brand.name }} {{ car.model_name }}">
+                {% else %}
+                    <div class="w-100 h-100 d-flex align-items-center justify-content-center text-muted" style="min-height: 190px;">
+                        <i class="bi bi-car-front fs-1 opacity-50"></i>
+                    </div>
+                {% endif %}
+                <span class="badge position-absolute top-0 end-0 m-3 px-3 py-2 rounded-pill fw-bold shadow-sm badge-status-{{ car.status|lower }}">
+                    {{ car.get_status_display }}
+                </span>
+                <span class="year-pill position-absolute top-0 start-0 m-3 tabular-nums">
+                    {{ car.year }}
+                </span>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <div class="card-body p-4 d-flex flex-column h-100 justify-content-between">
+                <div>
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                            <span class="text-muted small fw-semibold d-block">{{ car.brand.name }}</span>
+                            <h5 class="fw-bold mb-0 heading-navy">{{ car.brand.name }} {{ car.model_name }}</h5>
+                        </div>
+                        <div class="text-start">
+                            <span class="fw-bold text-royal fs-5 price-num">{{ car.daily_price }}</span>
+                            <span class="text-muted small">تومان / روز</span>
+                        </div>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-3 py-2 my-2 border-top border-bottom small text-muted">
+                        <span class="d-inline-flex align-items-center gap-1">
+                            <i class="bi bi-people-fill text-royal"></i>
+                            <strong class="text-dark tabular-nums">{{ car.capacity }}</strong> نفر
+                        </span>
+                        <span class="d-inline-flex align-items-center gap-1">
+                            <i class="bi bi-geo-alt-fill text-emerald"></i>
+                            <span>{{ car.pickup_address }}</span>
+                        </span>
+                    </div>
+
+                    <div class="car-feature-pills d-flex flex-wrap gap-1 mb-3" data-features="{{ car.features|default:'بیمه کامل بدنه، کارشناسی فنی، تحویل تمیز'|escape }}">
+                        <span class="feature-pill">{{ car.features|truncatewords:8|default:"بیمه کامل بدنه" }}</span>
+                    </div>
+                </div>
+
+                <div class="d-flex justify-content-end pt-2">
+                    <a href="{% url 'fleet:car_detail' car.pk %}" class="btn btn-primary btn-sm px-4 py-2 fw-bold text-nowrap">
+                        مشاهده و رزرو <i class="bi bi-chevron-left me-1"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>

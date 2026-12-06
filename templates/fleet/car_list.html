@@ -65,7 +65,7 @@
                         <button type="submit" class="btn btn-primary fw-bold py-2">
                             <i class="bi bi-funnel me-1"></i> اعمال فیلترها
                         </button>
-                        <a href="{% url 'fleet:car_list' %}" class="btn btn-slate btn-sm py-2">
+                        <a href="{% url 'fleet:car_list' %}?clear_search=1" class="btn btn-slate btn-sm py-2">
                             پاک کردن فیلترها
                         </a>
                     </div>
@@ -73,26 +73,97 @@
             </div>
         </div>
 
-        <!-- Responsive 3-Column Car Cards Grid -->
+        <!-- Car Results Column -->
         <div class="col-lg-9">
-            <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
-                {% for car in cars %}
-                    <div class="col">
-                        {% include 'fleet/_car_card.html' %}
+            {% if last_search %}
+                <div class="saved-search-bar p-3 mb-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                    <div class="small">
+                        <span class="fw-bold text-royal"><i class="bi bi-bookmark-check me-1"></i> آخرین جستجوی ذخیره‌شده:</span>
+                        <span class="text-dark me-1">{{ last_search.label }}</span>
                     </div>
-                {% empty %}
-                    <div class="col-12 w-100 py-5 text-center">
-                        <div class="card card-custom p-5">
-                            <i class="bi bi-search fs-1 text-muted mb-3"></i>
-                            <h5 class="fw-bold heading-navy">هیچ خودرویی با این مشخصات یافت نشد!</h5>
-                            <p class="text-muted small">لطفاً فیلترهای جستجو را تغییر دهید یا همه خودروها را مشاهده فرمایید.</p>
-                            <div>
-                                <a href="{% url 'fleet:car_list' %}" class="btn btn-primary px-4">مشاهده تمام خودروها</a>
+                    <div class="d-flex gap-2 flex-shrink-0">
+                        {% if not has_active_filters and last_search.query_string %}
+                            <a href="{% url 'fleet:car_list' %}?{{ last_search.query_string }}" class="btn btn-primary btn-sm">
+                                اعمال مجدد
+                            </a>
+                        {% endif %}
+                        <a href="{% url 'fleet:car_list' %}?clear_search=1" class="btn btn-slate btn-sm">
+                            <i class="bi bi-x-circle me-1"></i> حذف فیلترهای ذخیره‌شده
+                        </a>
+                    </div>
+                </div>
+            {% endif %}
+
+            <!-- View Mode & Sort Toolbar (Persisted via Cookies) -->
+            <div class="card card-custom p-3 mb-4 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
+                <div class="d-flex align-items-center gap-2">
+                    <span class="small fw-bold text-muted">نحوه نمایش:</span>
+                    <div class="btn-group btn-group-sm" role="group" aria-label="نحوه نمایش خودروها">
+                        <a href="?{% if filter_query %}{{ filter_query }}&{% endif %}view=grid&sort={{ sort_by }}"
+                           class="btn {% if view_mode == 'grid' %}btn-primary{% else %}btn-slate{% endif %}">
+                            <i class="bi bi-grid-3x3-gap me-1"></i> نمای شبکه‌ای
+                        </a>
+                        <a href="?{% if filter_query %}{{ filter_query }}&{% endif %}view=list&sort={{ sort_by }}"
+                           class="btn {% if view_mode == 'list' %}btn-primary{% else %}btn-slate{% endif %}">
+                            <i class="bi bi-list-ul me-1"></i> نمای لیستی
+                        </a>
+                    </div>
+                </div>
+
+                <form method="get" class="d-flex align-items-center gap-2 m-0">
+                    {% if form.brand.value %}<input type="hidden" name="brand" value="{{ form.brand.value }}">{% endif %}
+                    {% if form.model_query.value %}<input type="hidden" name="model_query" value="{{ form.model_query.value }}">{% endif %}
+                    {% if form.max_price.value %}<input type="hidden" name="max_price" value="{{ form.max_price.value }}">{% endif %}
+                    {% if form.capacity.value %}<input type="hidden" name="capacity" value="{{ form.capacity.value }}">{% endif %}
+                    {% if form.start_date.value %}<input type="hidden" name="start_date" value="{{ form.start_date.value }}">{% endif %}
+                    {% if form.end_date.value %}<input type="hidden" name="end_date" value="{{ form.end_date.value }}">{% endif %}
+                    <input type="hidden" name="view" value="{{ view_mode }}">
+                    <label for="sort-select" class="small fw-bold text-muted text-nowrap mb-0">مرتب‌سازی:</label>
+                    <select id="sort-select" name="sort" class="form-select form-select-sm" onchange="this.form.submit()">
+                        {% for key, opt in sort_options.items %}
+                            <option value="{{ key }}" {% if sort_by == key %}selected{% endif %}>{{ opt.1 }}</option>
+                        {% endfor %}
+                    </select>
+                </form>
+            </div>
+
+            {% if view_mode == 'list' %}
+                <div class="d-flex flex-column gap-3">
+                    {% for car in cars %}
+                        {% include 'fleet/_car_list_item.html' %}
+                    {% empty %}
+                        <div class="w-100 py-5 text-center">
+                            <div class="card card-custom p-5">
+                                <i class="bi bi-search fs-1 text-muted mb-3"></i>
+                                <h5 class="fw-bold heading-navy">هیچ خودرویی با این مشخصات یافت نشد!</h5>
+                                <p class="text-muted small">لطفاً فیلترهای جستجو را تغییر دهید یا همه خودروها را مشاهده فرمایید.</p>
+                                <div>
+                                    <a href="{% url 'fleet:car_list' %}?clear_search=1" class="btn btn-primary px-4">مشاهده تمام خودروها</a>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                {% endfor %}
-            </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
+                    {% for car in cars %}
+                        <div class="col">
+                            {% include 'fleet/_car_card.html' %}
+                        </div>
+                    {% empty %}
+                        <div class="col-12 w-100 py-5 text-center">
+                            <div class="card card-custom p-5">
+                                <i class="bi bi-search fs-1 text-muted mb-3"></i>
+                                <h5 class="fw-bold heading-navy">هیچ خودرویی با این مشخصات یافت نشد!</h5>
+                                <p class="text-muted small">لطفاً فیلترهای جستجو را تغییر دهید یا همه خودروها را مشاهده فرمایید.</p>
+                                <div>
+                                    <a href="{% url 'fleet:car_list' %}?clear_search=1" class="btn btn-primary px-4">مشاهده تمام خودروها</a>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
         </div>
     </div>
 </div>

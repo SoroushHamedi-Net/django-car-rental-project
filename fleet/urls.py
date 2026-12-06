@@ -10,5 +10,6 @@ urlpatterns = [
     path('manager/create/', views.car_create_view, name='car_create'),
     path('manager/<int:pk>/edit/', views.car_update_view, name='car_update'),
     path('manager/<int:pk>/status/', views.car_status_change_view, name='car_status_change'),
+    path('manager/<int:pk>/delete/', views.car_delete_view, name='car_delete'),
     path('manager/brand/create/', views.brand_create_view, name='brand_create'),
 ]
