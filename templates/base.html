@@ -235,6 +235,27 @@
         </div>
     </footer>
 
+    {% if request.COOKIES.cookie_consent != 'accepted' %}
+    <!-- Dismissible Cookie Consent Banner -->
+    <div id="cookie-consent-banner" class="cookie-banner shadow-lg" role="region" aria-label="اطلاعیه کوکی‌ها">
+        <div class="container d-flex flex-column flex-md-row align-items-md-center justify-content-between gap-3">
+            <div class="d-flex align-items-start align-items-md-center gap-2 small">
+                <i class="bi bi-cookie fs-5 text-royal flex-shrink-0"></i>
+                <span>
+                    این سامانه برای بهبود تجربه کاربری، ذخیره تنظیمات نمایش ناوگان و نگهداری امن نشست (Session) از کوکی‌های ضروری استفاده می‌کند.
+                </span>
+            </div>
+            <form method="post" action="{% url 'core:accept_cookies' %}" class="m-0 flex-shrink-0">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                <button type="submit" class="btn btn-primary btn-sm px-3 py-2 fw-bold text-nowrap">
+                    <i class="bi bi-check2 me-1"></i> متوجه شدم
+                </button>
+            </form>
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Bootstrap 5.3.3 Bundle JS (Non-blocking defer with fallback) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js" defer onerror="_loadFallbackJs('https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js')"></script>
 

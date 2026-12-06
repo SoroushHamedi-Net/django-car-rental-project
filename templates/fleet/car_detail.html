@@ -201,6 +201,12 @@
                                 <i class="bi bi-calculator me-1"></i> با انتخاب تاریخ تحویل و عودت، برآورد مبلغ قرارداد به صورت خودکار نمایش داده می‌شود.
                             </div>
 
+                            {% if prefilled_from_search %}
+                                <div class="alert alert-info small py-2 mb-3 rounded-3 border-0 bg-royal-tint">
+                                    <i class="bi bi-calendar2-week me-1"></i> تاریخ‌های انتخابی از آخرین جستجوی شما به صورت خودکار تکمیل شدند.
+                                </div>
+                            {% endif %}
+
                             <button type="submit" class="btn btn-primary w-100 py-2 fw-bold shadow-sm">
                                 <i class="bi bi-send-check me-1"></i> ثبت درخواست اجاره
                             </button>
@@ -225,6 +231,22 @@
             </div>
         </div>
     </div>
+
+    {% if recently_viewed_cars %}
+    <!-- Recently Viewed Cars (Session Persistence) -->
+    <section class="mt-5 pt-4 border-top" id="recently-viewed-section">
+        <h4 class="fw-bold mb-3 heading-navy">
+            <i class="bi bi-clock-history text-royal me-1"></i> خودروهای اخیراً مشاهده‌شده
+        </h4>
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+            {% for recent_car in recently_viewed_cars %}
+                <div class="col">
+                    {% include 'fleet/_car_card.html' with car=recent_car %}
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
 </div>
 {% endblock %}
 

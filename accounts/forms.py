@@ -134,6 +134,12 @@ class UserLoginForm(AuthenticationForm):
         label='رمز عبور',
         widget=forms.PasswordInput(attrs={'class': 'form-control', 'placeholder': 'رمز عبور', 'dir': 'ltr'})
     )
+    remember_me = forms.BooleanField(
+        required=False,
+        initial=True,
+        label='مرا به خاطر بسپار (به مدت ۱۴ روز)',
+        widget=forms.CheckboxInput(attrs={'class': 'form-check-input', 'id': 'id_remember_me'}),
+    )
 
 
 class ProfileUpdateForm(forms.ModelForm):

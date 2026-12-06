@@ -39,6 +39,13 @@
                         {% if form.password.errors %}<div class="text-danger small mt-1">{{ form.password.errors.0 }}</div>{% endif %}
                     </div>
 
+                    <div class="form-check mb-3">
+                        {{ form.remember_me }}
+                        <label class="form-check-label small text-muted" for="{{ form.remember_me.id_for_label }}">
+                            {{ form.remember_me.label }}
+                        </label>
+                    </div>
+
                     <div class="mt-4">
                         <button type="submit" class="btn btn-primary w-100 py-2 fw-bold shadow-sm">
                             <i class="bi bi-box-arrow-in-left me-1"></i> ورود به سامانه

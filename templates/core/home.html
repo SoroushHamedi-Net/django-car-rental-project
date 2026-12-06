@@ -187,4 +187,25 @@
         </div>
     </div>
 </section>
+
+{% if recently_viewed_cars %}
+<!-- Recently Viewed Cars (Session Persistence) -->
+<section class="container mb-5" id="recently-viewed-section">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h4 class="fw-bold mb-1 heading-navy">
+                <i class="bi bi-clock-history text-royal me-1"></i> خودروهای اخیراً مشاهده‌شده
+            </h4>
+            <p class="text-muted small mb-0">آخرین خودروهایی که در این نشست بررسی کرده‌اید</p>
+        </div>
+    </div>
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
+        {% for car in recently_viewed_cars %}
+            <div class="col">
+                {% include 'fleet/_car_card.html' %}
+            </div>
+        {% endfor %}
+    </div>
+</section>
+{% endif %}
 {% endblock %}
