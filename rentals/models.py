@@ -12,30 +12,66 @@ MAX_PENDING_PER_USER = 3
 
 
 class RentalContractQuerySet(models.QuerySet):
-    """کوئری‌های مشترک دامنه قراردادها برای جلوگیری از تکرار منطق تداخل زمانی."""
+    """کوئری‌ست سفارشی قراردادها برای مدیریت وضعیت‌ها، تداخل زمانی و جلوگیری از N+1."""
+
+    def pending(self):
+        return self.filter(status='PENDING')
+
+    def approved(self):
+        return self.filter(status='APPROVED')
+
+    def rejected(self):
+        return self.filter(status='REJECTED')
+
+    def cancelled(self):
+        return self.filter(status='CANCELLED')
+
+    def completed(self):
+        return self.filter(status='COMPLETED')
+
+    def active_holds(self):
+        return self.filter(status__in=['PENDING', 'APPROVED'])
 
     def active_blocking(self):
-        return self.filter(status__in=['PENDING', 'APPROVED'])
+        return self.active_holds()
 
     def overlapping_dates(self, start_date, end_date):
         return self.filter(start_date__lt=end_date, end_date__gt=start_date)
 
-    def overlapping_for_car(self, car, start_date, end_date, exclude_pk=None):
-        qs = self.active_blocking().filter(car=car).overlapping_dates(start_date, end_date)
+    def overlapping(self, car, start_date, end_date, exclude_pk=None):
+        qs = self.active_holds().filter(car=car).overlapping_dates(start_date, end_date)
         if exclude_pk is not None:
             qs = qs.exclude(pk=exclude_pk)
         return qs
 
+    def overlapping_for_car(self, car, start_date, end_date, exclude_pk=None):
+        return self.overlapping(car, start_date, end_date, exclude_pk=exclude_pk)
+
     def active_approved_on(self, car, on_date, exclude_pk=None):
-        qs = self.filter(
+        qs = self.approved().filter(
             car=car,
-            status='APPROVED',
             start_date__lte=on_date,
             end_date__gt=on_date,
         )
         if exclude_pk is not None:
             qs = qs.exclude(pk=exclude_pk)
         return qs
+
+    def for_customer(self, user):
+        return self.filter(customer=user)
+
+    def cancellable(self):
+        return self.active_holds().filter(start_date__gt=timezone.localdate())
+
+    def pending_count_for_customer(self, user):
+        return self.for_customer(user).pending().count()
+
+    def with_related(self):
+        return self.select_related('car', 'car__brand', 'customer', 'reviewed_by')
+
+
+class RentalContractManager(models.Manager.from_queryset(RentalContractQuerySet)):
+    """منیجر سفارشی قراردادهای اجاره برای کنترل تداخل زمانی، فیلترهای مشتری و کاهش کوئری‌ها."""
 
 
 class RentalContract(models.Model):
@@ -114,7 +150,7 @@ class RentalContract(models.Model):
         verbose_name='زمان آخرین تغییر'
     )
 
-    objects = RentalContractQuerySet.as_manager()
+    objects = RentalContractManager()
 
     class Meta:
         verbose_name = 'قرارداد اجاره'
@@ -211,7 +247,7 @@ class RentalContract(models.Model):
                     raise ValidationError('این خودرو در حال حاضر در دست تعمیر است و امکان رزرو آن وجود ندارد.')
 
                 if self.status in ('PENDING', 'APPROVED'):
-                    if RentalContract.objects.overlapping_for_car(
+                    if RentalContract.objects.overlapping(
                         car, self.start_date, self.end_date, exclude_pk=self.pk
                     ).exists():
                         raise ValidationError(
