@@ -50,6 +50,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'core.middleware.RequestLoggingMiddleware',
 ]
 
 ROOT_URLCONF = 'car_rental_config.urls'
@@ -76,6 +77,13 @@ WSGI_APPLICATION = 'car_rental_config.wsgi.application'
 # Custom User Model & Authentication
 AUTH_USER_MODEL = 'accounts.CustomUser'
 LOGIN_URL = 'accounts:login'
+
+# Session & Cookie Security Settings
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
+SESSION_EXPIRE_AT_BROWSER_CLOSE = False
+SESSION_COOKIE_AGE = 1209600  # 14 days
 
 
 # Database - PostgreSQL
@@ -139,3 +147,91 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # https://docs.djangoproject.com/en/5.1/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+# Comprehensive Logging Configuration (Windows-safe UTF-8 with delay=True)
+LOGS_DIR = BASE_DIR / 'logs'
+LOGS_DIR.mkdir(exist_ok=True)
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '[{asctime}] {levelname} [{name}:{module}:{lineno}] {message}',
+            'style': '{',
+            'datefmt': '%Y-%m-%d %H:%M:%S',
+        },
+        'simple': {
+            'format': '[{levelname}] {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'simple',
+            'level': 'INFO',
+        },
+        'app_file': {
+            'class': 'logging.FileHandler',
+            'filename': str(LOGS_DIR / 'app.log'),
+            'encoding': 'utf-8',
+            'delay': True,
+            'formatter': 'verbose',
+            'level': 'INFO',
+        },
+        'errors_file': {
+            'class': 'logging.FileHandler',
+            'filename': str(LOGS_DIR / 'errors.log'),
+            'encoding': 'utf-8',
+            'delay': True,
+            'formatter': 'verbose',
+            'level': 'WARNING',
+        },
+        'security_file': {
+            'class': 'logging.FileHandler',
+            'filename': str(LOGS_DIR / 'security.log'),
+            'encoding': 'utf-8',
+            'delay': True,
+            'formatter': 'verbose',
+            'level': 'INFO',
+        },
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console', 'errors_file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'django.request': {
+            'handlers': ['console', 'errors_file'],
+            'level': 'WARNING',
+            'propagate': False,
+        },
+        'accounts': {
+            'handlers': ['console', 'app_file', 'errors_file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'fleet': {
+            'handlers': ['console', 'app_file', 'errors_file'],
+            'level': 'DEBUG',
+            'propagate': False,
+        },
+        'rentals': {
+            'handlers': ['console', 'app_file', 'errors_file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'core': {
+            'handlers': ['console', 'app_file', 'errors_file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'car_rental.security': {
+            'handlers': ['console', 'security_file', 'errors_file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}

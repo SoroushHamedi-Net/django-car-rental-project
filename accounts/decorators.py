@@ -1,7 +1,11 @@
+import logging
 from functools import wraps
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect
+from core.utils import get_client_ip
+
+security_logger = logging.getLogger('car_rental.security')
 
 
 def manager_required(view_func=None, *, redirect_to='core:home', error_message='دسترسی غیرمجاز: این بخش مخصوص مدیران سامانه است.'):
@@ -13,6 +17,11 @@ def manager_required(view_func=None, *, redirect_to='core:home', error_message='
         @wraps(func)
         def _wrapped_view(request, *args, **kwargs):
             if not getattr(request.user, 'is_manager', False):
+                security_logger.warning(
+                    f'Unauthorized manager-route access attempt | user={request.user.username} '
+                    f'| role={getattr(request.user, "role", "UNKNOWN")} '
+                    f'| path={request.path} | ip={get_client_ip(request)}'
+                )
                 messages.error(request, error_message)
                 return redirect(redirect_to)
             return func(request, *args, **kwargs)
