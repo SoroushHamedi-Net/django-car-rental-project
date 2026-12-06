@@ -1,11 +1,14 @@
+from datetime import timedelta
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.test import RequestFactory, TestCase
 from django.urls import resolve, reverse
+from django.utils import timezone
 from .forms import ProfileUpdateForm, UserRegistrationForm, normalize_digits
-from .models import CustomUser
-from .views import profile_view, register_view
+from .models import CustomUser, VerificationToken
+from .views import login_view, profile_view, register_view
 
 
 class AccountsAuthTests(TestCase):
@@ -185,3 +188,124 @@ class AccountsAuthTests(TestCase):
         self.assertTrue(prof_form.is_valid(), prof_form.errors)
         self.assertEqual(prof_form.cleaned_data['phone_number'], '09126665544')
         self.assertEqual(prof_form.cleaned_data['national_code'], '0012345679')
+
+
+class AccountsPhase3ManagerSessionLoggingTests(TestCase):
+    def setUp(self):
+        self.customer_verified = CustomUser.objects.create_user(
+            username='mgr_cust1',
+            password='StrongPassword!123',
+            phone_number='09121112233',
+            role='CUSTOMER',
+            is_email_verified=True,
+            is_phone_verified=True,
+        )
+        self.customer_inactive = CustomUser.objects.create_user(
+            username='mgr_cust2',
+            password='StrongPassword!123',
+            phone_number='09121112244',
+            role='CUSTOMER',
+            is_active=False,
+        )
+        self.manager = CustomUser.objects.create_user(
+            username='mgr_staff',
+            password='StrongPassword!123',
+            phone_number='09121112255',
+            role='MANAGER',
+        )
+        self.superuser = CustomUser.objects.create_superuser(
+            username='mgr_super',
+            email='super@example.com',
+            password='StrongPassword!123',
+            phone_number='09121112266',
+        )
+
+    def test_custom_user_manager_domain_queries_and_chaining(self):
+        self.assertEqual(CustomUser.objects.customers().count(), 2)
+        self.assertEqual(CustomUser.objects.customers().active_users().count(), 1)
+        self.assertEqual(CustomUser.objects.customers().verified_emails().count(), 1)
+        self.assertEqual(CustomUser.objects.customers().verified_phones().count(), 1)
+        self.assertEqual(CustomUser.objects.managers().count(), 2)
+        self.assertIn(self.superuser, CustomUser.objects.managers())
+
+    def test_verification_token_manager_valid_and_expired(self):
+        valid_token = VerificationToken.objects.create(
+            user=self.customer_verified,
+            token='123456',
+            token_type='SMS',
+        )
+        used_token = VerificationToken.objects.create(
+            user=self.customer_verified,
+            token='654321',
+            token_type='SMS',
+            is_used=True,
+        )
+        expired_token = VerificationToken.objects.create(
+            user=self.customer_verified,
+            token='old-email-token',
+            token_type='EMAIL',
+            expires_at=timezone.now() - timedelta(hours=1),
+        )
+
+        valid_qs = VerificationToken.objects.for_user(self.customer_verified).valid()
+        self.assertEqual(list(valid_qs), [valid_token])
+        expired_qs = VerificationToken.objects.for_user(self.customer_verified).expired()
+        self.assertCountEqual(list(expired_qs), [used_token, expired_token])
+        self.assertEqual(VerificationToken.objects.by_type('EMAIL').count(), 1)
+
+    def test_login_remember_me_controls_session_expiry(self):
+        # بدون تیک مرا به خاطر بسپار: انقضا با بستن مرورگر
+        resp_no_remember = self.client.post(
+            reverse('accounts:login'),
+            data={'username': 'mgr_cust1', 'password': 'StrongPassword!123'},
+        )
+        self.assertEqual(resp_no_remember.status_code, 302)
+        self.assertTrue(self.client.session.get_expire_at_browser_close())
+
+        self.client.post(reverse('accounts:logout'))
+
+        # با تیک مرا به خاطر بسپار: سشن ماندگار (۱۴ روز)
+        resp_remember = self.client.post(
+            reverse('accounts:login'),
+            data={'username': 'mgr_cust1', 'password': 'StrongPassword!123', 'remember_me': 'on'},
+        )
+        self.assertEqual(resp_remember.status_code, 302)
+        self.assertFalse(self.client.session.get_expire_at_browser_close())
+        self.assertEqual(self.client.session.get_expiry_age(), settings.SESSION_COOKIE_AGE)
+
+    def test_security_logging_on_login_failed_login_logout_and_forbidden_route(self):
+        secret_pw = 'StrongPassword!123'
+        wrong_pw = 'WrongSecretPassword!999'
+
+        # ورود ناموفق (با RequestFactory برای جلوگیری از باگ copy(context) در Python 3.14)
+        factory = RequestFactory()
+        fail_req = factory.post(
+            reverse('accounts:login'),
+            data={'username': 'mgr_cust1', 'password': wrong_pw},
+        )
+        SessionMiddleware(lambda r: None).process_request(fail_req)
+        fail_req.session.save()
+        MessageMiddleware(lambda r: None).process_request(fail_req)
+        fail_req.user = AnonymousUser()
+
+        with self.assertLogs('car_rental.security', level='WARNING') as cm_fail:
+            fail_resp = login_view(fail_req)
+        self.assertEqual(fail_resp.status_code, 200)
+        joined_fail = '\n'.join(cm_fail.output)
+        self.assertIn('Failed login attempt', joined_fail)
+        self.assertIn('mgr_cust1', joined_fail)
+        self.assertNotIn(wrong_pw, joined_fail)
+
+        # ورود موفق و دسترسی غیرمجاز مشتری به مسیر مدیر و خروج
+        with self.assertLogs('car_rental.security', level='INFO') as cm_sec:
+            self.client.post(
+                reverse('accounts:login'),
+                data={'username': 'mgr_cust1', 'password': secret_pw, 'remember_me': 'on'},
+            )
+            self.client.get(reverse('fleet:manager_car_list'))
+            self.client.post(reverse('accounts:logout'))
+        joined_sec = '\n'.join(cm_sec.output)
+        self.assertIn('Login success', joined_sec)
+        self.assertIn('Unauthorized manager-route access attempt', joined_sec)
+        self.assertIn('Logout success', joined_sec)
+        self.assertNotIn(secret_pw, joined_sec)

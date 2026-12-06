@@ -15,10 +15,12 @@ from .forms import BrandForm, CarForm, CarStatusUpdateForm
 from .views import (
     brand_create_view,
     car_create_view,
+    car_detail_view,
     car_list_view,
     car_update_view,
     manager_car_list_view,
 )
+from core.views import home_view
 
 
 class FleetViewsAndFormsTests(TestCase):
@@ -236,3 +238,223 @@ class FleetViewsAndFormsTests(TestCase):
         self.assertEqual(resp.status_code, 302)
         self.car_available.refresh_from_db()
         self.assertEqual(self.car_available.status, 'AVAILABLE')
+
+
+class FleetPhase3ManagersSessionsCookiesLoggingTests(TestCase):
+    def setUp(self):
+        self.manager = CustomUser.objects.create_user(
+            username='p3_fleet_mgr',
+            password='Password123!',
+            phone_number='09123000001',
+            role='MANAGER',
+        )
+        self.customer = CustomUser.objects.create_user(
+            username='p3_fleet_cust',
+            password='Password123!',
+            phone_number='09123000002',
+            role='CUSTOMER',
+        )
+        self.brand_toyota = CarBrand.objects.create(name='تویوتا', country='ژاپن')
+        self.brand_benz = CarBrand.objects.create(name='مرسدس بنز', country='آلمان')
+
+        self.car1 = Car.objects.create(
+            brand=self.brand_toyota,
+            model_name='Corolla',
+            year=2021,
+            daily_price=2000000,
+            capacity=5,
+            features='کروز کنترل، سنسور دنده عقب',
+            status='AVAILABLE',
+        )
+        self.car2 = Car.objects.create(
+            brand=self.brand_benz,
+            model_name='E250',
+            year=2022,
+            daily_price=9000000,
+            capacity=5,
+            features='سقف پانوراما، رادار نقطه کور',
+            status='AVAILABLE',
+        )
+        self.car3 = Car.objects.create(
+            brand=self.brand_toyota,
+            model_name='HiAce',
+            year=2020,
+            daily_price=5000000,
+            capacity=12,
+            status='RENTED',
+        )
+        self.car4 = Car.objects.create(
+            brand=self.brand_benz,
+            model_name='C200',
+            year=2019,
+            daily_price=7000000,
+            capacity=4,
+            status='MAINTENANCE',
+        )
+        self.car5 = Car.objects.create(
+            brand=self.brand_toyota,
+            model_name='Yaris',
+            year=2020,
+            daily_price=1500000,
+            capacity=4,
+            status='AVAILABLE',
+        )
+
+    def test_car_and_brand_custom_managers_chaining(self):
+        self.assertEqual(Car.objects.available().count(), 3)
+        self.assertEqual(Car.objects.in_maintenance().count(), 1)
+        self.assertEqual(Car.objects.rented().count(), 1)
+        self.assertEqual(Car.objects.by_brand(self.brand_toyota.pk).count(), 3)
+        self.assertEqual(Car.objects.min_capacity(10).count(), 1)
+        self.assertEqual(Car.objects.price_range(min_price=2000000, max_price=7000000).count(), 3)
+        self.assertEqual(Car.objects.search('پانوراما').count(), 1)
+        self.assertEqual(Car.objects.search('تویوتا').count(), 3)
+
+        today = timezone.localdate()
+        start = today + timedelta(days=2)
+        end = today + timedelta(days=5)
+        RentalContract.objects.create(
+            customer=self.customer,
+            car=self.car1,
+            start_date=start,
+            end_date=end,
+            status='PENDING',
+        )
+        available_for_window = Car.objects.with_related().available_for_dates(start, end)
+        self.assertNotIn(self.car1, available_for_window)
+        self.assertNotIn(self.car4, available_for_window)
+        self.assertIn(self.car2, available_for_window)
+
+        brands = {b.name: b for b in CarBrand.objects.with_available_car_count()}
+        self.assertEqual(brands['تویوتا'].available_car_count, 2)
+        self.assertEqual(brands['مرسدس بنز'].available_car_count, 1)
+
+    def _make_request(self, path, data=None, user=None, session=None, cookies=None):
+        req = RequestFactory().get(path, data=data or {})
+        if cookies:
+            req.COOKIES.update(cookies)
+        if session is not None:
+            req.session = session
+        else:
+            SessionMiddleware(lambda r: None).process_request(req)
+            req.session.save()
+        MessageMiddleware(lambda r: None).process_request(req)
+        req.user = user or AnonymousUser()
+        return req
+
+    def test_last_search_session_persistence_and_booking_prefill(self):
+        today = timezone.localdate()
+        start = (today + timedelta(days=3)).isoformat()
+        end = (today + timedelta(days=6)).isoformat()
+
+        search_req = self._make_request(
+            reverse('fleet:car_list'),
+            data={
+                'brand': self.brand_toyota.pk,
+                'capacity': 4,
+                'start_date': start,
+                'end_date': end,
+            },
+        )
+        resp = car_list_view(search_req)
+        self.assertEqual(resp.status_code, 200)
+        saved = search_req.session.get('last_search')
+        self.assertIsNotNone(saved)
+        self.assertEqual(saved['start_date'], start)
+        self.assertEqual(saved['end_date'], end)
+        self.assertEqual(saved['brand'], self.brand_toyota.pk)
+        self.assertEqual(saved['capacity'], 4)
+
+        # کاربر واردشده در صفحه جزییات خودرو تاریخ‌های جستجو را در فرم رزرو می‌بیند
+        detail_req = self._make_request(
+            reverse('fleet:car_detail', args=[self.car2.pk]),
+            user=self.customer,
+            session=search_req.session,
+        )
+        detail_resp = car_detail_view(detail_req, pk=self.car2.pk)
+        self.assertEqual(detail_resp.status_code, 200)
+        html = detail_resp.content.decode('utf-8')
+        self.assertIn(start, html)
+        self.assertIn(end, html)
+
+        # پاک کردن جستجوی ذخیره‌شده
+        clear_req = self._make_request(
+            reverse('fleet:car_list'),
+            data={'clear_search': '1'},
+            session=search_req.session,
+        )
+        clear_resp = car_list_view(clear_req)
+        self.assertEqual(clear_resp.status_code, 302)
+        self.assertNotIn('last_search', search_req.session)
+
+    def test_recently_viewed_cars_session_ordering_dedup_and_limit(self):
+        shared_session = self._make_request(reverse('core:home')).session
+        for car in [self.car1, self.car2, self.car3, self.car4, self.car5]:
+            req = self._make_request(reverse('fleet:car_detail', args=[car.pk]), session=shared_session)
+            car_detail_view(req, pk=car.pk)
+
+        # بازدید مجدد car2 باید آن را به ابتدای لیست بیاورد بدون تکرار، با سقف ۴ مورد
+        revisit_req = self._make_request(reverse('fleet:car_detail', args=[self.car2.pk]), session=shared_session)
+        car_detail_view(revisit_req, pk=self.car2.pk)
+        recent = shared_session.get('recently_viewed_cars')
+        self.assertEqual(recent, [self.car2.pk, self.car5.pk, self.car4.pk, self.car3.pk])
+
+        home_req = self._make_request(reverse('core:home'), session=shared_session)
+        home_resp = home_view(home_req)
+        self.assertIn('خودروهای اخیراً مشاهده‌شده', home_resp.content.decode('utf-8'))
+
+    def test_view_mode_and_sort_cookies_persistence_and_allowlist_fallback(self):
+        req1 = self._make_request(reverse('fleet:car_list'), data={'view': 'list', 'sort': 'price_asc'})
+        resp = car_list_view(req1)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.cookies['car_view_mode'].value, 'list')
+        self.assertTrue(resp.cookies['car_view_mode']['httponly'])
+        self.assertEqual(resp.cookies['car_sort_by'].value, 'price_asc')
+
+        # در بازدید بعدی بدون پارامتر GET، تنظیمات از کوکی خوانده و اعمال می‌شوند
+        req2 = self._make_request(
+            reverse('fleet:car_list'),
+            cookies={'car_view_mode': 'list', 'car_sort_by': 'price_asc'},
+        )
+        next_resp = car_list_view(req2)
+        self.assertEqual(next_resp.status_code, 200)
+        html_list = next_resp.content.decode('utf-8')
+        self.assertIn('car-list-media', html_list)
+        # ارزان‌ترین خودرو (Yaris: ۱,۵۰۰,۰۰۰) باید پیش از گران‌ترین (E250: ۹,۰۰۰,۰۰۰) ظاهر شود
+        self.assertLess(html_list.index('Yaris'), html_list.index('E250'))
+
+        # مقدار نامعتبر در کوکی نباید خطا دهد و باید به پیش‌فرض برگردد
+        bad_req = self._make_request(
+            reverse('fleet:car_list'),
+            cookies={'car_view_mode': 'malicious<script>', 'car_sort_by': ';DROP TABLE fleet_car;'},
+        )
+        safe_resp = car_list_view(bad_req)
+        self.assertEqual(safe_resp.status_code, 200)
+        html_safe = safe_resp.content.decode('utf-8')
+        self.assertNotIn('car-list-media', html_safe)
+        self.assertIn('car-media-wrap', html_safe)
+
+    def test_car_delete_and_fleet_logging(self):
+        today = timezone.localdate()
+        RentalContract.objects.create(
+            customer=self.customer,
+            car=self.car1,
+            start_date=today + timedelta(days=2),
+            end_date=today + timedelta(days=4),
+            status='PENDING',
+        )
+        self.client.force_login(self.manager)
+
+        # تلاش برای حذف خودروی دارای قرارداد باید ProtectedError را لاگ کند
+        with self.assertLogs('fleet', level='WARNING') as cm_prot:
+            resp_prot = self.client.post(reverse('fleet:car_delete', args=[self.car1.pk]))
+        self.assertEqual(resp_prot.status_code, 302)
+        self.assertTrue(Car.objects.filter(pk=self.car1.pk).exists())
+        self.assertIn('ProtectedError', '\n'.join(cm_prot.output))
+
+        # حذف خودروی بدون قرارداد باید موفق باشد و لاگ INFO ثبت شود
+        with self.assertLogs('fleet', level='INFO') as cm_del:
+            resp_del = self.client.post(reverse('fleet:car_delete', args=[self.car5.pk]))
+        self.assertEqual(resp_del.status_code, 302)
+        self.assertFalse(Car.objects.filter(pk=self.car5.pk).exists())
+        self.assertIn('Car deleted', '\n'.join(cm_del.output))

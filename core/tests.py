@@ -4,9 +4,13 @@ from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.http import HttpResponseForbidden, HttpResponseNotFound
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import resolve, reverse
+from accounts.models import CustomUser
 from fleet.models import Car
+from .middleware import RequestLoggingMiddleware
+from .models import NotificationLog
 from .views import home_view
 
 
@@ -50,3 +54,87 @@ class CoreHomeAndSeedTests(TestCase):
         out = StringIO()
         call_command('seed_data', force=True, stdout=out)
         self.assertEqual(Car.objects.count(), 10)
+
+
+class CorePhase3ManagerCookiesLoggingTests(TestCase):
+    def setUp(self):
+        self.user = CustomUser.objects.create_user(
+            username='notif_user',
+            password='Password123!',
+            phone_number='09125000001',
+        )
+
+    def test_notification_log_manager_queries(self):
+        NotificationLog.objects.create(
+            recipient=self.user,
+            channel='SMS',
+            subject='OTP',
+            message='کد تایید: 1234',
+            is_sent=True,
+        )
+        NotificationLog.objects.create(
+            recipient=self.user,
+            channel='EMAIL',
+            subject='Failed Email',
+            message='متن ایمیل',
+            is_sent=False,
+        )
+        self.assertEqual(NotificationLog.objects.sent().count(), 1)
+        self.assertEqual(NotificationLog.objects.failed().count(), 1)
+        self.assertEqual(NotificationLog.objects.by_channel('SMS').count(), 1)
+        self.assertEqual(NotificationLog.objects.for_user(self.user).recent(limit=1).count(), 1)
+
+    def _make_home_request(self, cookies=None):
+        req = RequestFactory().get(reverse('core:home'))
+        if cookies:
+            req.COOKIES.update(cookies)
+        SessionMiddleware(lambda r: None).process_request(req)
+        req.session.save()
+        MessageMiddleware(lambda r: None).process_request(req)
+        req.user = AnonymousUser()
+        return req
+
+    def test_cookie_consent_banner_and_accept_endpoint(self):
+        home_resp = home_view(self._make_home_request())
+        self.assertIn('id="cookie-consent-banner"', home_resp.content.decode('utf-8'))
+
+        # ریدایرکت خارجی باید مسدود شود
+        accept_resp = self.client.post(
+            reverse('core:accept_cookies'),
+            data={'next': 'https://evil.example.com/'},
+        )
+        self.assertEqual(accept_resp.status_code, 302)
+        self.assertEqual(accept_resp.url, reverse('core:home'))
+        self.assertEqual(accept_resp.cookies['cookie_consent'].value, 'accepted')
+        self.assertTrue(accept_resp.cookies['cookie_consent']['httponly'])
+
+        # پس از پذیرش کوکی، بنر دیگر نمایش داده نمی‌شود
+        home_after = home_view(self._make_home_request(cookies={'cookie_consent': 'accepted'}))
+        self.assertNotIn('id="cookie-consent-banner"', home_after.content.decode('utf-8'))
+
+    def test_request_logging_middleware_logs_requests_4xx_and_exceptions(self):
+        middleware_ok = RequestLoggingMiddleware(home_view)
+        with self.assertLogs('core', level='INFO') as cm_ok:
+            resp = middleware_ok(self._make_home_request())
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('HTTP GET / -> 200', '\n'.join(cm_ok.output))
+
+        middleware_404 = RequestLoggingMiddleware(lambda r: HttpResponseNotFound('Not found'))
+        req_404 = RequestFactory().get('/nonexistent-phase3-path/')
+        req_404.user = AnonymousUser()
+        with self.assertLogs('core', level='WARNING') as cm_404:
+            resp_404 = middleware_404(req_404)
+        self.assertEqual(resp_404.status_code, 404)
+        self.assertIn('HTTP GET /nonexistent-phase3-path/ -> 404', '\n'.join(cm_404.output))
+
+        middleware_403 = RequestLoggingMiddleware(lambda r: HttpResponseForbidden('Forbidden'))
+        req_403 = RequestFactory().get('/forbidden-phase3-path/')
+        req_403.user = self.user
+        with self.assertLogs('car_rental.security', level='WARNING') as cm_403:
+            resp_403 = middleware_403(req_403)
+        self.assertEqual(resp_403.status_code, 403)
+        self.assertIn('Unauthorized HTTP response (403)', '\n'.join(cm_403.output))
+
+        with self.assertLogs('core', level='ERROR') as cm_exc:
+            middleware_ok.process_exception(req_403, RuntimeError('boom'))
+        self.assertIn('Unhandled exception', '\n'.join(cm_exc.output))
