@@ -2,6 +2,29 @@ from django.db import models
 from django.conf import settings
 
 
+class NotificationLogQuerySet(models.QuerySet):
+    """کوئری‌ست سفارشی گزارش اعلان‌ها برای فیلتر وضعیت ارسال، کانال و کاربر گیرنده."""
+
+    def sent(self):
+        return self.filter(is_sent=True)
+
+    def failed(self):
+        return self.filter(is_sent=False)
+
+    def by_channel(self, channel):
+        return self.filter(channel=channel)
+
+    def for_user(self, user):
+        return self.filter(recipient=user)
+
+    def recent(self, limit=20):
+        return self.order_by('-created_at')[:limit]
+
+
+class NotificationLogManager(models.Manager.from_queryset(NotificationLogQuerySet)):
+    """منیجر سفارشی مدل NotificationLog برای بازیابی تاریخچه اعلان‌های ارسالی و ناموفق."""
+
+
 class NotificationLog(models.Model):
     """
     ثبت تاریخچه اعلان‌های ارسالی (ایمیل و شبیه‌سازی پیامک OTP / اطلاع‌رسانی) به کاربران و مدیران.
@@ -39,6 +62,8 @@ class NotificationLog(models.Model):
         auto_now_add=True,
         verbose_name='زمان ارسال'
     )
+
+    objects = NotificationLogManager()
 
     class Meta:
         verbose_name = 'گزارش اعلان'

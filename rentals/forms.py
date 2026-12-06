@@ -56,7 +56,7 @@ class RentalRequestForm(forms.ModelForm):
                 )
 
             if self.user and getattr(self.user, 'is_authenticated', False):
-                pending_qs = RentalContract.objects.filter(customer=self.user, status='PENDING')
+                pending_qs = RentalContract.objects.for_customer(self.user).pending()
                 if self.instance.pk:
                     pending_qs = pending_qs.exclude(pk=self.instance.pk)
                 if pending_qs.count() >= MAX_PENDING_PER_USER:
@@ -69,7 +69,7 @@ class RentalRequestForm(forms.ModelForm):
                     raise forms.ValidationError(
                         'این خودرو در حال حاضر در دست تعمیر است و امکان ثبت درخواست برای آن وجود ندارد.'
                     )
-                if RentalContract.objects.overlapping_for_car(
+                if RentalContract.objects.overlapping(
                     self.car, start_date, end_date, exclude_pk=self.instance.pk
                 ).exists():
                     raise forms.ValidationError(

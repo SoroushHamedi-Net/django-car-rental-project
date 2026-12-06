@@ -1,4 +1,6 @@
+from django.apps import apps
 from django.db import models
+from django.db.models import Count, Q
 from django.conf import settings
 from django.core.exceptions import ValidationError
 
@@ -10,6 +12,86 @@ def validate_image_size(value):
     """اعتبارسنجی حداکثر حجم فایل تصویر آپلودی (۵ مگابایت)."""
     if value and value.size > MAX_IMAGE_SIZE_BYTES:
         raise ValidationError('حجم فایل تصویر نباید بیشتر از ۵ مگابایت باشد.')
+
+
+class CarBrandQuerySet(models.QuerySet):
+    """کوئری‌ست سفارشی برندهای خودرو برای محاسبه آمار ناوگان هر برند."""
+
+    def with_car_count(self):
+        return self.annotate(car_count=Count('cars'))
+
+    def with_available_car_count(self):
+        return self.annotate(
+            available_car_count=Count('cars', filter=Q(cars__status='AVAILABLE'))
+        )
+
+
+class CarBrandManager(models.Manager.from_queryset(CarBrandQuerySet)):
+    """منیجر سفارشی مدل CarBrand برای بازیابی برندها به همراه تعداد خودروهای آماده."""
+
+
+class CarQuerySet(models.QuerySet):
+    """کوئری‌ست زنجیره‌پذیر ناوگان خودروها جهت فیلتر وضعیت، جستجو، قیمت و ظرفیت در بازه زمانی."""
+
+    def available(self):
+        return self.filter(status='AVAILABLE')
+
+    def in_maintenance(self):
+        return self.filter(status='MAINTENANCE')
+
+    def rented(self):
+        return self.filter(status='RENTED')
+
+    def by_brand(self, brand_id):
+        if isinstance(brand_id, CarBrand):
+            brand_id = brand_id.pk
+        if brand_id:
+            return self.filter(brand_id=brand_id)
+        return self
+
+    def min_capacity(self, capacity):
+        if capacity is not None:
+            return self.filter(capacity__gte=capacity)
+        return self
+
+    def price_range(self, min_price=None, max_price=None):
+        qs = self
+        if min_price is not None:
+            qs = qs.filter(daily_price__gte=min_price)
+        if max_price is not None:
+            qs = qs.filter(daily_price__lte=max_price)
+        return qs
+
+    def search(self, query):
+        if query:
+            cleaned = str(query).strip()
+            if cleaned:
+                return self.filter(
+                    Q(model_name__icontains=cleaned)
+                    | Q(brand__name__icontains=cleaned)
+                    | Q(features__icontains=cleaned)
+                    | Q(pickup_address__icontains=cleaned)
+                )
+        return self
+
+    def available_for_dates(self, start_date, end_date):
+        """بازگرداندن خودروهایی که در تعمیرگاه نیستند و در بازه انتخابی تداخل قرارداد ندارند."""
+        if not (start_date and end_date):
+            return self
+        RentalContract = apps.get_model('rentals', 'RentalContract')
+        overlapping_car_ids = (
+            RentalContract.objects.active_holds()
+            .overlapping_dates(start_date, end_date)
+            .values_list('car_id', flat=True)
+        )
+        return self.exclude(status='MAINTENANCE').exclude(id__in=overlapping_car_ids)
+
+    def with_related(self):
+        return self.select_related('brand', 'created_by')
+
+
+class CarManager(models.Manager.from_queryset(CarQuerySet)):
+    """منیجر سفارشی ناوگان خودروها برای جلوگیری از تکرار کوئری‌ها و جلوگیری از N+1."""
 
 
 class CarBrand(models.Model):
@@ -37,6 +119,8 @@ class CarBrand(models.Model):
         auto_now_add=True,
         verbose_name='تاریخ ثبت'
     )
+
+    objects = CarBrandManager()
 
     class Meta:
         verbose_name = 'برند خودرو'
@@ -128,6 +212,8 @@ class Car(models.Model):
         auto_now=True,
         verbose_name='تاریخ آخرین ویرایش'
     )
+
+    objects = CarManager()
 
     class Meta:
         verbose_name = 'خودرو'
