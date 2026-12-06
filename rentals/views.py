@@ -1,15 +1,20 @@
+import logging
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Count, Q
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 from accounts.decorators import manager_required
+from core.utils import get_client_ip
 from fleet.models import Car
 from .models import MAX_PENDING_PER_USER, RentalContract
 from .forms import ManagerDecisionForm, ManagerReturnForm, RentalRequestForm
+
+logger = logging.getLogger(__name__)
+security_logger = logging.getLogger('car_rental.security')
 
 
 @login_required
@@ -20,6 +25,9 @@ def create_rental_request_view(request, car_id):
     car = get_object_or_404(Car, pk=car_id)
 
     if car.status == 'MAINTENANCE':
+        logger.warning(
+            f'Rental request rejected (car in maintenance) | customer={request.user.username} | car_id={car.pk}'
+        )
         messages.error(request, 'متأسفانه این خودرو در حال حاضر در دست تعمیر است و قابل اجاره نمی‌باشد.')
         return redirect('fleet:car_detail', pk=car.pk)
 
@@ -32,7 +40,7 @@ def create_rental_request_view(request, car_id):
                     if locked_car.status == 'MAINTENANCE':
                         raise ValidationError('این خودرو در حال حاضر در دست تعمیر است و قابل اجاره نمی‌باشد.')
 
-                    if RentalContract.objects.filter(customer=request.user, status='PENDING').count() >= MAX_PENDING_PER_USER:
+                    if RentalContract.objects.pending_count_for_customer(request.user) >= MAX_PENDING_PER_USER:
                         raise ValidationError(
                             f'شما حداکثر مجاز به داشتن {MAX_PENDING_PER_USER} درخواست همزمان در انتظار بررسی هستید.'
                         )
@@ -44,24 +52,37 @@ def create_rental_request_view(request, car_id):
                     contract.full_clean()
                     contract.save()
             except ValidationError as exc:
+                logger.warning(
+                    f'Rental request rejected (model/transaction validation) | customer={request.user.username} '
+                    f'| car_id={car.pk} | reasons={exc.messages}'
+                )
                 for msg in exc.messages:
                     form.add_error(None, msg)
                 messages.error(request, 'لطفاً خطاهای موجود در فرم درخواست اجاره را برطرف فرمایید.')
-                similar_cars = Car.objects.filter(brand=car.brand).exclude(pk=car.pk)[:3]
+                similar_cars = Car.objects.with_related().by_brand(car.brand).exclude(pk=car.pk)[:3]
                 return render(request, 'fleet/car_detail.html', {
                     'car': car,
                     'rental_form': form,
                     'similar_cars': similar_cars,
                 })
 
+            logger.info(
+                f'Rental request created | contract_code={contract.contract_code} | car_id={car.pk} '
+                f'| customer={request.user.username} | dates={contract.start_date}..{contract.end_date} '
+                f'| total_price={contract.total_price}'
+            )
             messages.success(
                 request,
                 f'درخواست اجاره شما برای {car.brand.name} {car.model_name} با کد رهگیری {contract.contract_code} با موفقیت ثبت شد و در انتظار تایید مدیر است.'
             )
             return redirect('rentals:my_rentals')
         else:
+            logger.warning(
+                f'Rental request form rejected | customer={request.user.username} | car_id={car.pk} '
+                f'| errors={form.errors.as_json()}'
+            )
             messages.error(request, 'لطفاً خطاهای موجود در فرم درخواست اجاره را برطرف فرمایید.')
-            similar_cars = Car.objects.filter(brand=car.brand).exclude(pk=car.pk)[:3]
+            similar_cars = Car.objects.with_related().by_brand(car.brand).exclude(pk=car.pk)[:3]
             return render(request, 'fleet/car_detail.html', {
                 'car': car,
                 'rental_form': form,
@@ -76,7 +97,7 @@ def my_rentals_view(request):
     """
     نمای مشاهده تاریخچه و قراردادهای جاری مشتری.
     """
-    contracts = RentalContract.objects.filter(customer=request.user).select_related('car', 'car__brand').order_by('-created_at')
+    contracts = RentalContract.objects.for_customer(request.user).with_related().order_by('-created_at')
 
     stats = contracts.aggregate(
         total=Count('id'),
@@ -102,20 +123,37 @@ def cancel_rental_request_view(request, pk):
         contract = get_object_or_404(
             RentalContract.objects.select_for_update().select_related('car'),
             pk=pk,
-            customer=request.user,
         )
+        if contract.customer_id != request.user.id:
+            security_logger.warning(
+                f'Unauthorized contract cancellation attempt | user={request.user.username} '
+                f'| contract_id={pk} | owner={contract.customer_id} | ip={get_client_ip(request)}'
+            )
+            raise PermissionDenied('شما اجازه لغو این قرارداد را ندارید.')
 
         if contract.status not in ('PENDING', 'APPROVED'):
+            logger.warning(
+                f'Contract cancellation rejected (invalid status={contract.status}) '
+                f'| contract_code={contract.contract_code} | customer={request.user.username}'
+            )
             messages.warning(request, 'امکان لغو این قرارداد در وضعیت فعلی وجود ندارد.')
             return redirect('rentals:my_rentals')
 
         if contract.start_date <= timezone.localdate():
+            logger.warning(
+                f'Contract cancellation rejected (start_date passed) '
+                f'| contract_code={contract.contract_code} | customer={request.user.username}'
+            )
             messages.error(request, 'امکان لغو قرارداد پس از فرا رسیدن تاریخ شروع وجود ندارد.')
             return redirect('rentals:my_rentals')
 
         contract.status = 'CANCELLED'
         contract.save(update_fields=['status', 'updated_at'])
 
+    logger.info(
+        f'Contract cancelled by customer | contract_code={contract.contract_code} '
+        f'| customer={request.user.username} | car_id={contract.car_id}'
+    )
     messages.success(request, f'قرارداد {contract.contract_code} با موفقیت توسط شما لغو گردید.')
     return redirect('rentals:my_rentals')
 
@@ -126,7 +164,7 @@ def manager_contracts_list_view(request):
     پنل مدیریت کلیه قراردادها و درخواست‌های رزرواسیون برای مدیر سامانه.
     """
     status_filter = request.GET.get('status')
-    contracts = RentalContract.objects.select_related('customer', 'car', 'car__brand', 'reviewed_by').all()
+    contracts = RentalContract.objects.with_related()
 
     if status_filter and status_filter in dict(RentalContract.STATUS_CHOICES):
         contracts = contracts.filter(status=status_filter)
@@ -154,7 +192,7 @@ def manager_contract_review_view(request, pk):
     نمای بررسی و اعلام تصمیم مدیر (تأیید یا رد قرارداد) به صورت یک تراکنش امن دیتابیسی.
     """
     contract = get_object_or_404(
-        RentalContract.objects.select_related('customer', 'car', 'car__brand'),
+        RentalContract.objects.with_related(),
         pk=pk
     )
 
@@ -187,7 +225,7 @@ def manager_contract_review_view(request, pk):
                             raise ValidationError('تاریخ شروع این قرارداد در گذشته است و امکان تأیید آن وجود ندارد.')
                         if locked_car.status == 'MAINTENANCE':
                             raise ValidationError('خودرو در حال حاضر در دست تعمیر است و امکان تأیید این قرارداد وجود ندارد.')
-                        if RentalContract.objects.overlapping_for_car(
+                        if RentalContract.objects.overlapping(
                             locked_car,
                             locked_contract.start_date,
                             locked_contract.end_date,
@@ -197,6 +235,10 @@ def manager_contract_review_view(request, pk):
 
                     locked_contract.save()
             except ValidationError as exc:
+                logger.warning(
+                    f'Manager contract review rejected | contract_code={contract.contract_code} '
+                    f'| manager={request.user.username} | reasons={exc.messages}'
+                )
                 contract.refresh_from_db()
                 for msg in exc.messages:
                     form.add_error(None, msg)
@@ -206,6 +248,11 @@ def manager_contract_review_view(request, pk):
                     'form': form,
                 })
 
+            logger.info(
+                f'Manager reviewed contract | contract_code={locked_contract.contract_code} '
+                f'| new_status={locked_contract.status} | car_id={locked_contract.car_id} '
+                f'| manager={request.user.username}'
+            )
             messages.success(
                 request,
                 f'قرارداد {locked_contract.contract_code} با موفقیت بررسی و به وضعیت «{locked_contract.get_status_display()}» تغییر یافت.'
@@ -269,6 +316,10 @@ def complete_rental_view(request, pk):
             locked_car.status = 'RENTED' if has_other_active else 'AVAILABLE'
             locked_car.save(update_fields=['status', 'updated_at'])
 
+    logger.info(
+        f'Rental completed and car returned | contract_code={contract.contract_code} '
+        f'| car_id={locked_car.pk} | car_status={locked_car.status} | manager={request.user.username}'
+    )
     messages.success(
         request,
         f'بازگشت خودرو ثبت و قرارداد {contract.contract_code} با وضعیت «پایان یافته» بسته شد. وضعیت خودرو: «{locked_car.get_status_display()}».'
