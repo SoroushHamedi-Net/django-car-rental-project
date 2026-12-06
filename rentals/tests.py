@@ -387,3 +387,133 @@ class RentalWorkflowTests(TestCase):
         self.car.refresh_from_db()
         self.assertEqual(active2.status, 'COMPLETED')
         self.assertEqual(self.car.status, 'AVAILABLE')
+
+
+class RentalPhase3ManagerAndLoggingTests(TestCase):
+    def setUp(self):
+        self.manager = CustomUser.objects.create_user(
+            username='p3_rental_mgr',
+            password='Password123!',
+            phone_number='09124000001',
+            role='MANAGER',
+        )
+        self.customer1 = CustomUser.objects.create_user(
+            username='p3_rental_c1',
+            password='Password123!',
+            phone_number='09124000002',
+            role='CUSTOMER',
+        )
+        self.customer2 = CustomUser.objects.create_user(
+            username='p3_rental_c2',
+            password='Password123!',
+            phone_number='09124000003',
+            role='CUSTOMER',
+        )
+        self.brand = CarBrand.objects.create(name='کیا', country='کره جنوبی')
+        self.car = Car.objects.create(
+            brand=self.brand,
+            model_name='Sportage',
+            year=2021,
+            daily_price=4500000,
+            capacity=5,
+            status='AVAILABLE',
+        )
+
+    def test_rental_contract_manager_methods(self):
+        today = timezone.localdate()
+        c_pending = RentalContract.objects.create(
+            customer=self.customer1,
+            car=self.car,
+            start_date=today + timedelta(days=2),
+            end_date=today + timedelta(days=4),
+            status='PENDING',
+        )
+        c_approved = RentalContract.objects.create(
+            customer=self.customer2,
+            car=self.car,
+            start_date=today + timedelta(days=5),
+            end_date=today + timedelta(days=7),
+            status='APPROVED',
+        )
+        c_past_approved = RentalContract.objects.create(
+            customer=self.customer1,
+            car=self.car,
+            start_date=today,
+            end_date=today + timedelta(days=1),
+            status='APPROVED',
+        )
+        c_completed = RentalContract.objects.create(
+            customer=self.customer2,
+            car=self.car,
+            start_date=today - timedelta(days=5),
+            end_date=today - timedelta(days=3),
+            status='COMPLETED',
+        )
+
+        self.assertEqual(RentalContract.objects.pending().count(), 1)
+        self.assertEqual(RentalContract.objects.approved().count(), 2)
+        self.assertEqual(RentalContract.objects.completed().count(), 1)
+        self.assertEqual(RentalContract.objects.active_holds().count(), 3)
+        self.assertEqual(RentalContract.objects.pending_count_for_customer(self.customer1), 1)
+        self.assertCountEqual(
+            list(RentalContract.objects.cancellable()),
+            [c_pending, c_approved],
+        )
+        self.assertTrue(
+            RentalContract.objects.overlapping(
+                self.car, today + timedelta(days=3), today + timedelta(days=5)
+            ).exists()
+        )
+        self.assertNotIn(c_completed, RentalContract.objects.active_holds())
+        self.assertNotIn(c_past_approved, RentalContract.objects.cancellable())
+
+    def test_rental_logging_and_unauthorized_cancellation_403(self):
+        today = timezone.localdate()
+        self.client.force_login(self.customer1)
+
+        with self.assertLogs('rentals', level='INFO') as cm_create:
+            resp = self.client.post(
+                reverse('rentals:create_request', args=[self.car.pk]),
+                data={
+                    'start_date': (today + timedelta(days=2)).isoformat(),
+                    'end_date': (today + timedelta(days=4)).isoformat(),
+                },
+            )
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn('Rental request created', '\n'.join(cm_create.output))
+
+        contract = RentalContract.objects.for_customer(self.customer1).first()
+
+        # درخواست متداخل باید در لاگ WARNING ثبت شود (با RequestFactory برای جلوگیری از باگ Python 3.14)
+        overlap_req = RequestFactory().post(
+            reverse('rentals:create_request', args=[self.car.pk]),
+            data={
+                'start_date': (today + timedelta(days=3)).isoformat(),
+                'end_date': (today + timedelta(days=5)).isoformat(),
+            },
+        )
+        SessionMiddleware(lambda r: None).process_request(overlap_req)
+        overlap_req.session.save()
+        MessageMiddleware(lambda r: None).process_request(overlap_req)
+        overlap_req.user = self.customer2
+
+        with self.assertLogs('rentals', level='WARNING') as cm_overlap:
+            overlap_resp = create_rental_request_view(overlap_req, car_id=self.car.pk)
+        self.assertEqual(overlap_resp.status_code, 200)
+        self.assertIn('Rental request form rejected', '\n'.join(cm_overlap.output))
+
+        # تلاش مشتری دیگر برای لغو قرارداد باید 403 برگرداند و در لاگ امنیتی ثبت شود
+        self.client.force_login(self.customer2)
+        with self.assertLogs('car_rental.security', level='WARNING') as cm_sec:
+            resp_forbid = self.client.post(reverse('rentals:cancel_request', args=[contract.pk]))
+        self.assertEqual(resp_forbid.status_code, 403)
+        self.assertIn('Unauthorized contract cancellation attempt', '\n'.join(cm_sec.output))
+
+        # بررسی مدیر باید لاگ شود
+        self.client.force_login(self.manager)
+        with self.assertLogs('rentals', level='INFO') as cm_review:
+            self.client.post(
+                reverse('rentals:manager_contract_review', args=[contract.pk]),
+                data={'status': 'APPROVED', 'manager_note': 'تایید شد'},
+            )
+        self.assertIn('Manager reviewed contract', '\n'.join(cm_review.output))
