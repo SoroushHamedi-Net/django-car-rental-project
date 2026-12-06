@@ -1,7 +1,76 @@
 from django.db import models
-from django.contrib.auth.models import AbstractUser
+from django.db.models import Q
+from django.contrib.auth.models import AbstractUser, UserManager
 from django.utils import timezone
 from datetime import timedelta
+
+
+class CustomUserQuerySet(models.QuerySet):
+    """کوئری‌ست سفارشی کاربران برای فیلتر نقش‌ها، وضعیت تأیید و کاربران فعال."""
+
+    def customers(self):
+        return self.filter(role='CUSTOMER', is_superuser=False)
+
+    def managers(self):
+        return self.filter(Q(role='MANAGER') | Q(is_superuser=True))
+
+    def verified_emails(self):
+        return self.filter(is_email_verified=True)
+
+    def verified_phones(self):
+        return self.filter(is_phone_verified=True)
+
+    def active_users(self):
+        return self.filter(is_active=True)
+
+
+class CustomUserManager(UserManager):
+    """
+    منیجر سفارشی مدل CustomUser با حفظ کامل سازگاری با UserManager جنگو
+    (شامل create_user، create_superuser و احراز هویت) و افزودن متدهای دامنه.
+    """
+
+    def get_queryset(self):
+        return CustomUserQuerySet(self.model, using=self._db)
+
+    def create_superuser(self, username, email=None, password=None, **extra_fields):
+        extra_fields.setdefault('role', 'MANAGER')
+        return super().create_superuser(username, email=email, password=password, **extra_fields)
+
+    def customers(self):
+        return self.get_queryset().customers()
+
+    def managers(self):
+        return self.get_queryset().managers()
+
+    def verified_emails(self):
+        return self.get_queryset().verified_emails()
+
+    def verified_phones(self):
+        return self.get_queryset().verified_phones()
+
+    def active_users(self):
+        return self.get_queryset().active_users()
+
+
+class VerificationTokenQuerySet(models.QuerySet):
+    """کوئری‌ست سفارشی توکن‌های اعتبارسنجی ایمیل و پیامک."""
+
+    def valid(self):
+        return self.filter(is_used=False, expires_at__gt=timezone.now())
+
+    def expired(self):
+        return self.filter(Q(is_used=True) | Q(expires_at__lte=timezone.now()))
+
+    def for_user(self, user):
+        return self.filter(user=user)
+
+    def by_type(self, token_type):
+        return self.filter(token_type=token_type)
+
+
+class VerificationTokenManager(models.Manager.from_queryset(VerificationTokenQuerySet)):
+    """منیجر سفارشی توکن‌های اعتبارسنجی جهت بازیابی سریع توکن‌های معتبر یا منقضی‌شده."""
 
 
 class CustomUser(AbstractUser):
@@ -44,6 +113,8 @@ class CustomUser(AbstractUser):
         verbose_name='تلفن همراه تأیید شده',
         help_text='آیا شماره موبایل از طریق OTP تایید شده است؟'
     )
+
+    objects = CustomUserManager()
 
     class Meta:
         verbose_name = 'کاربر'
@@ -99,6 +170,8 @@ class VerificationToken(models.Model):
         default=False,
         verbose_name='استفاده شده'
     )
+
+    objects = VerificationTokenManager()
 
     class Meta:
         verbose_name = 'توکن اعتبارسنجی'
