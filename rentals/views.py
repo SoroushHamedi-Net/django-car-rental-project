@@ -1,16 +1,27 @@
 import logging
+from datetime import date
+from urllib.parse import urlencode
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
+from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Q
+from django.http import JsonResponse
 from django.utils import timezone
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_GET, require_POST
 from accounts.decorators import manager_required
+from core.notifications import (
+    notify_rental_approved,
+    notify_rental_cancelled,
+    notify_rental_completed,
+    notify_rental_created,
+    notify_rental_rejected,
+)
 from core.utils import get_client_ip
 from fleet.models import Car
-from .models import MAX_PENDING_PER_USER, RentalContract
+from .models import MAX_ADVANCE_DAYS, MAX_PENDING_PER_USER, MAX_RENTAL_DAYS, RentalContract
 from .forms import ManagerDecisionForm, ManagerReturnForm, RentalRequestForm
 
 logger = logging.getLogger(__name__)
@@ -18,6 +29,7 @@ security_logger = logging.getLogger('car_rental.security')
 
 
 @login_required
+@permission_required('rentals.add_rentalcontract', raise_exception=True)
 def create_rental_request_view(request, car_id):
     """
     نمای ثبت درخواست اجاره توسط مشتری برای یک خودرو مشخص.
@@ -66,6 +78,7 @@ def create_rental_request_view(request, car_id):
                     'similar_cars': similar_cars,
                 })
 
+            notify_rental_created(contract)
             logger.info(
                 f'Rental request created | contract_code={contract.contract_code} | car_id={car.pk} '
                 f'| customer={request.user.username} | dates={contract.start_date}..{contract.end_date} '
@@ -93,27 +106,34 @@ def create_rental_request_view(request, car_id):
 
 
 @login_required
+@permission_required('rentals.view_rentalcontract', raise_exception=True)
 def my_rentals_view(request):
     """
-    نمای مشاهده تاریخچه و قراردادهای جاری مشتری.
+    نمای مشاهده تاریخچه و قراردادهای جاری مشتری همراه با صفحه‌بندی.
     """
-    contracts = RentalContract.objects.for_customer(request.user).with_related().order_by('-created_at')
+    contracts_qs = RentalContract.objects.for_customer(request.user).with_related().order_by('-created_at')
 
-    stats = contracts.aggregate(
+    stats = contracts_qs.aggregate(
         total=Count('id'),
         pending=Count('id', filter=Q(status='PENDING')),
         approved=Count('id', filter=Q(status='APPROVED')),
         completed=Count('id', filter=Q(status='COMPLETED')),
     )
 
+    paginator = Paginator(contracts_qs, 10)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
     context = {
-        'contracts': contracts,
+        'contracts': page_obj,
+        'page_obj': page_obj,
+        'pagination_query': '',
         'stats': stats,
     }
     return render(request, 'rentals/my_rentals.html', context)
 
 
 @login_required
+@permission_required('rentals.change_rentalcontract', raise_exception=True)
 @require_POST
 def cancel_rental_request_view(request, pk):
     """
@@ -150,6 +170,7 @@ def cancel_rental_request_view(request, pk):
         contract.status = 'CANCELLED'
         contract.save(update_fields=['status', 'updated_at'])
 
+    notify_rental_cancelled(contract)
     logger.info(
         f'Contract cancelled by customer | contract_code={contract.contract_code} '
         f'| customer={request.user.username} | car_id={contract.car_id}'
@@ -159,15 +180,18 @@ def cancel_rental_request_view(request, pk):
 
 
 @manager_required(redirect_to='core:home', error_message='دسترسی غیرمجاز: این صفحه مخصوص مدیران سامانه است.')
+@permission_required('rentals.can_review_rental', raise_exception=True)
 def manager_contracts_list_view(request):
     """
-    پنل مدیریت کلیه قراردادها و درخواست‌های رزرواسیون برای مدیر سامانه.
+    پنل مدیریت کلیه قراردادها و درخواست‌های رزرواسیون برای مدیر سامانه همراه با صفحه‌بندی.
     """
     status_filter = request.GET.get('status')
-    contracts = RentalContract.objects.with_related()
+    contracts_qs = RentalContract.objects.with_related()
 
+    active_params = {}
     if status_filter and status_filter in dict(RentalContract.STATUS_CHOICES):
-        contracts = contracts.filter(status=status_filter)
+        contracts_qs = contracts_qs.filter(status=status_filter)
+        active_params['status'] = status_filter
 
     stats = RentalContract.objects.aggregate(
         total=Count('id'),
@@ -178,8 +202,13 @@ def manager_contracts_list_view(request):
         completed=Count('id', filter=Q(status='COMPLETED')),
     )
 
+    paginator = Paginator(contracts_qs, 10)
+    page_obj = paginator.get_page(request.GET.get('page'))
+
     context = {
-        'contracts': contracts,
+        'contracts': page_obj,
+        'page_obj': page_obj,
+        'pagination_query': urlencode(active_params),
         'stats': stats,
         'current_filter': status_filter or 'ALL',
     }
@@ -187,6 +216,7 @@ def manager_contracts_list_view(request):
 
 
 @manager_required(redirect_to='core:home', error_message='دسترسی غیرمجاز.')
+@permission_required('rentals.can_review_rental', raise_exception=True)
 def manager_contract_review_view(request, pk):
     """
     نمای بررسی و اعلام تصمیم مدیر (تأیید یا رد قرارداد) به صورت یک تراکنش امن دیتابیسی.
@@ -248,6 +278,11 @@ def manager_contract_review_view(request, pk):
                     'form': form,
                 })
 
+            if locked_contract.status == 'APPROVED':
+                notify_rental_approved(locked_contract)
+            elif locked_contract.status == 'REJECTED':
+                notify_rental_rejected(locked_contract)
+
             logger.info(
                 f'Manager reviewed contract | contract_code={locked_contract.contract_code} '
                 f'| new_status={locked_contract.status} | car_id={locked_contract.car_id} '
@@ -272,6 +307,7 @@ def manager_contract_review_view(request, pk):
 
 
 @manager_required(redirect_to='core:home', error_message='دسترسی غیرمجاز: این عملیات مخصوص مدیران سامانه است.')
+@permission_required('rentals.can_complete_rental', raise_exception=True)
 @require_POST
 def complete_rental_view(request, pk):
     """
@@ -316,6 +352,9 @@ def complete_rental_view(request, pk):
             locked_car.status = 'RENTED' if has_other_active else 'AVAILABLE'
             locked_car.save(update_fields=['status', 'updated_at'])
 
+        contract.car = locked_car
+
+    notify_rental_completed(contract)
     logger.info(
         f'Rental completed and car returned | contract_code={contract.contract_code} '
         f'| car_id={locked_car.pk} | car_status={locked_car.status} | manager={request.user.username}'
@@ -325,3 +364,105 @@ def complete_rental_view(request, pk):
         f'بازگشت خودرو ثبت و قرارداد {contract.contract_code} با وضعیت «پایان یافته» بسته شد. وضعیت خودرو: «{locked_car.get_status_display()}».'
     )
     return redirect('rentals:manager_contracts_list')
+
+
+@require_GET
+def check_availability_api(request):
+    """
+    اندپوینت سبک JSON جهت بررسی لحظه‌ای آزاد بودن خودرو در بازه زمانی و محاسبه نرخ اجاره (AJAX/Fetch).
+    """
+    car_id = request.GET.get('car_id')
+    start_raw = (request.GET.get('start_date') or '').strip()
+    end_raw = (request.GET.get('end_date') or '').strip()
+
+    if not car_id:
+        return JsonResponse({'available': False, 'message': 'شناسه خودرو ارسال نشده است.'}, status=400)
+
+    car = get_object_or_404(Car.objects.with_related(), pk=car_id)
+
+    if car.status == 'MAINTENANCE':
+        return JsonResponse({
+            'available': False,
+            'days': 0,
+            'daily_price': int(car.daily_price),
+            'total_price': 0,
+            'message': 'این خودرو در حال حاضر در تعمیرگاه است و قابل رزرو نمی‌باشد.',
+        })
+
+    if not start_raw or not end_raw:
+        return JsonResponse({
+            'available': False,
+            'days': 0,
+            'daily_price': int(car.daily_price),
+            'total_price': 0,
+            'message': 'هر دو تاریخ شروع و پایان را انتخاب کنید.',
+        }, status=400)
+
+    try:
+        start_date = date.fromisoformat(start_raw)
+        end_date = date.fromisoformat(end_raw)
+    except ValueError:
+        return JsonResponse({
+            'available': False,
+            'days': 0,
+            'daily_price': int(car.daily_price),
+            'total_price': 0,
+            'message': 'فرمت تاریخ ارسال‌شده معتبر نیست.',
+        }, status=400)
+
+    today = timezone.localdate()
+    if start_date < today:
+        return JsonResponse({
+            'available': False,
+            'days': 0,
+            'daily_price': int(car.daily_price),
+            'total_price': 0,
+            'message': 'تاریخ شروع اجاره نمی‌تواند در گذشته باشد.',
+        })
+
+    if (start_date - today).days > MAX_ADVANCE_DAYS:
+        return JsonResponse({
+            'available': False,
+            'days': 0,
+            'daily_price': int(car.daily_price),
+            'total_price': 0,
+            'message': f'رزرو خودرو حداکثر تا {MAX_ADVANCE_DAYS} روز آینده امکان‌پذیر است.',
+        })
+
+    if end_date <= start_date:
+        return JsonResponse({
+            'available': False,
+            'days': 0,
+            'daily_price': int(car.daily_price),
+            'total_price': 0,
+            'message': 'تاریخ پایان اجاره باید حداقل یک روز بعد از تاریخ شروع باشد.',
+        })
+
+    days = (end_date - start_date).days
+    if days > MAX_RENTAL_DAYS:
+        return JsonResponse({
+            'available': False,
+            'days': days,
+            'daily_price': int(car.daily_price),
+            'total_price': 0,
+            'message': f'حداکثر مدت مجاز هر قرارداد اجاره {MAX_RENTAL_DAYS} روز است.',
+        })
+
+    has_overlap = RentalContract.objects.overlapping(car, start_date, end_date).exists()
+    total_price = int(days * car.daily_price)
+    if has_overlap:
+        return JsonResponse({
+            'available': False,
+            'days': days,
+            'daily_price': int(car.daily_price),
+            'total_price': total_price,
+            'message': 'این خودرو در بازه زمانی انتخابی قبلاً رزرو شده یا در انتظار بررسی است.',
+        })
+
+    return JsonResponse({
+        'available': True,
+        'days': days,
+        'daily_price': int(car.daily_price),
+        'total_price': total_price,
+        'message': f'خودرو در این بازه ({days} روز) آزاد و آماده رزرو است.',
+    })
