@@ -169,3 +169,50 @@ class ProfileUpdateForm(forms.ModelForm):
 
     def clean_national_code(self):
         return _validate_national_code(self.cleaned_data.get('national_code'))
+
+    def save(self, commit=True):
+        old_email = (
+            CustomUser.objects.filter(pk=self.instance.pk).values_list('email', flat=True).first()
+            or ''
+        ).strip().lower()
+        old_phone = (
+            CustomUser.objects.filter(pk=self.instance.pk).values_list('phone_number', flat=True).first()
+            or ''
+        ).strip()
+
+        user = super().save(commit=False)
+        new_email = (user.email or '').strip().lower()
+        new_phone = (user.phone_number or '').strip()
+        if new_email != old_email:
+            user.is_email_verified = False
+        if new_phone != old_phone:
+            user.is_phone_verified = False
+
+        if commit:
+            user.save()
+        return user
+
+
+class SmsOtpVerifyForm(forms.Form):
+    """
+    فرم تایید کد پیامکی ۶ رقمی (OTP) با پشتیبانی از ارقام فارسی و عربی.
+    """
+    otp_code = forms.CharField(
+        max_length=12,
+        required=True,
+        label='کد تأیید ۶ رقمی پیامکی',
+        widget=forms.TextInput(attrs={
+            'class': 'form-control form-control-lg text-center fw-bold tabular-nums',
+            'placeholder': '------',
+            'dir': 'ltr',
+            'maxlength': '6',
+            'autocomplete': 'one-time-code',
+            'inputmode': 'numeric',
+        })
+    )
+
+    def clean_otp_code(self):
+        code = normalize_digits(self.cleaned_data.get('otp_code') or '').strip()
+        if not re.fullmatch(r'\d{6}', code, re.ASCII):
+            raise ValidationError('کد تأیید باید دقیقاً ۶ رقم عددی باشد.')
+        return code

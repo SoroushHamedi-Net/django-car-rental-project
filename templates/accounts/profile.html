@@ -34,11 +34,54 @@
                         <span class="text-muted">کد ملی:</span>
                         <span class="fw-bold tabular-nums">{{ user.national_code|default:"ثبت نشده" }}</span>
                     </div>
-                    <div class="d-flex justify-content-between py-2">
+                    <div class="d-flex justify-content-between py-2 border-bottom">
                         <span class="text-muted">تاریخ عضویت:</span>
                         <span class="tabular-nums">{{ user.date_joined|date:"Y/m/d" }}</span>
                     </div>
+                    <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                        <span class="text-muted">وضعیت ایمیل:</span>
+                        {% if user.is_email_verified %}
+                            <span class="badge bg-emerald-tint border border-success-subtle rounded-pill px-2 py-1">
+                                <i class="bi bi-patch-check-fill me-1"></i> ایمیل تأیید شده
+                            </span>
+                        {% else %}
+                            <span class="badge badge-contract-pending rounded-pill px-2 py-1">
+                                <i class="bi bi-hourglass-split me-1"></i> در انتظار تأیید
+                            </span>
+                        {% endif %}
+                    </div>
+                    <div class="d-flex justify-content-between align-items-center py-2">
+                        <span class="text-muted">وضعیت موبایل:</span>
+                        {% if user.is_phone_verified %}
+                            <span class="badge bg-emerald-tint border border-success-subtle rounded-pill px-2 py-1">
+                                <i class="bi bi-patch-check-fill me-1"></i> موبایل تأیید شده
+                            </span>
+                        {% else %}
+                            <span class="badge badge-contract-pending rounded-pill px-2 py-1">
+                                <i class="bi bi-hourglass-split me-1"></i> در انتظار تأیید
+                            </span>
+                        {% endif %}
+                    </div>
                 </div>
+
+                {% if not user.is_email_verified or not user.is_phone_verified %}
+                <div class="d-grid gap-2 mt-3 pt-3 border-top">
+                    {% if not user.is_email_verified %}
+                    <form method="post" action="{% url 'accounts:resend_email_verification' %}" class="m-0">
+                        {% csrf_token %}
+                        <input type="hidden" name="next" value="{% url 'accounts:profile' %}">
+                        <button type="submit" class="btn btn-outline-primary btn-sm w-100">
+                            <i class="bi bi-envelope-check me-1"></i> ارسال لینک تأیید ایمیل
+                        </button>
+                    </form>
+                    {% endif %}
+                    {% if not user.is_phone_verified %}
+                    <a href="{% url 'accounts:verify_sms' %}" class="btn btn-emerald btn-sm w-100">
+                        <i class="bi bi-phone-vibrate me-1"></i> تأیید شماره موبایل (OTP)
+                    </a>
+                    {% endif %}
+                </div>
+                {% endif %}
             </div>
         </div>
 

@@ -53,14 +53,25 @@ class CustomUserManager(UserManager):
         return self.get_queryset().active_users()
 
 
+MAX_OTP_ATTEMPTS = 5
+
+
 class VerificationTokenQuerySet(models.QuerySet):
     """کوئری‌ست سفارشی توکن‌های اعتبارسنجی ایمیل و پیامک."""
 
     def valid(self):
-        return self.filter(is_used=False, expires_at__gt=timezone.now())
+        return self.filter(
+            is_used=False,
+            failed_attempts__lt=MAX_OTP_ATTEMPTS,
+            expires_at__gt=timezone.now(),
+        )
 
     def expired(self):
-        return self.filter(Q(is_used=True) | Q(expires_at__lte=timezone.now()))
+        return self.filter(
+            Q(is_used=True)
+            | Q(failed_attempts__gte=MAX_OTP_ATTEMPTS)
+            | Q(expires_at__lte=timezone.now())
+        )
 
     def for_user(self, user):
         return self.filter(user=user)
@@ -170,6 +181,10 @@ class VerificationToken(models.Model):
         default=False,
         verbose_name='استفاده شده'
     )
+    failed_attempts = models.PositiveSmallIntegerField(
+        default=0,
+        verbose_name='تعداد تلاش ناموفق'
+    )
 
     objects = VerificationTokenManager()
 
@@ -182,7 +197,20 @@ class VerificationToken(models.Model):
         return f"توکن {self.get_token_type_display()} برای {self.user.username}"
 
     def is_valid(self):
-        return not self.is_used and timezone.now() < self.expires_at
+        return (
+            not self.is_used
+            and self.failed_attempts < MAX_OTP_ATTEMPTS
+            and timezone.now() < self.expires_at
+        )
+
+    def register_failed_attempt(self):
+        """افزایش شمارنده تلاش ناموفق و مسدودسازی توکن در صورت رسیدن به سقف مجاز."""
+        self.failed_attempts += 1
+        update_fields = ['failed_attempts']
+        if self.failed_attempts >= MAX_OTP_ATTEMPTS:
+            self.is_used = True
+            update_fields.append('is_used')
+        self.save(update_fields=update_fields)
 
     def save(self, *args, **kwargs):
         if not self.expires_at:
