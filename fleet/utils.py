@@ -106,6 +106,7 @@ def save_last_search(session, cleaned_data):
     brand = cleaned_data.get('brand')
     capacity = cleaned_data.get('capacity')
     model_query = (cleaned_data.get('model_query') or '').strip()
+    min_price = cleaned_data.get('min_price')
     max_price = cleaned_data.get('max_price')
 
     if start_date:
@@ -118,6 +119,8 @@ def save_last_search(session, cleaned_data):
         payload['capacity'] = int(capacity)
     if model_query:
         payload['model_query'] = model_query
+    if min_price is not None:
+        payload['min_price'] = str(min_price)
     if max_price is not None:
         payload['max_price'] = str(max_price)
 
@@ -172,6 +175,10 @@ def get_last_search_summary(session):
     if last_search.get('capacity'):
         parts.append(f"حداقل {last_search['capacity']} نفر")
         query_params['capacity'] = last_search['capacity']
+
+    if last_search.get('min_price'):
+        parts.append(f"کف قیمت: {last_search['min_price']} تومان")
+        query_params['min_price'] = last_search['min_price']
 
     if last_search.get('max_price'):
         parts.append(f"سقف قیمت: {last_search['max_price']} تومان")

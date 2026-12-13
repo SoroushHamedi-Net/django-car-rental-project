@@ -2,8 +2,12 @@ import logging
 from urllib.parse import urlencode
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
+from django.contrib.auth.decorators import permission_required
+from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, ProtectedError, Q
+from django.db.models import Count, Max, Min, ProtectedError, Q
+from django.http import JsonResponse
+from django.template.loader import render_to_string
 from django.views.decorators.http import require_POST
 from accounts.decorators import manager_required
 from .models import Car, CarBrand
@@ -23,13 +27,14 @@ from rentals.forms import RentalRequestForm
 
 logger = logging.getLogger(__name__)
 
-SEARCH_PARAM_KEYS = ('brand', 'model_query', 'max_price', 'capacity', 'start_date', 'end_date')
+SEARCH_PARAM_KEYS = ('brand', 'model_query', 'min_price', 'max_price', 'capacity', 'start_date', 'end_date')
+FLEET_PAGE_SIZE = 6
 
 
 def car_list_view(request):
     """
-    نمای لیست ناوگان خودروها به همراه فیلتر پیشرفته، ذخیره آخرین جستجو در سشن،
-    و ذخیره ترجیحات نمای شبکه‌ای/لیستی و مرتب‌سازی در کوکی.
+    نمای لیست ناوگان خودروها به همراه صفحه‌بندی، فیلتر محدوده قیمت، ذخیره آخرین جستجو در سشن،
+    ذخیره ترجیحات نمایش در کوکی و پشتیبانی از فیلتر/مرتب‌سازی زنده AJAX.
     """
     if request.GET.get('clear_search') == '1':
         request.session.pop('last_search', None)
@@ -39,13 +44,18 @@ def car_list_view(request):
     view_mode, set_view_cookie = resolve_view_mode(request)
     sort_by, set_sort_cookie = resolve_sort_by(request)
 
+    query_data = request.GET.copy()
+    if query_data.get('q') and not query_data.get('model_query'):
+        query_data['model_query'] = query_data['q']
+
     cars = Car.objects.with_related()
-    has_search_params = any(request.GET.get(k) for k in SEARCH_PARAM_KEYS)
-    form = CarSearchFilterForm(request.GET if has_search_params else None)
+    has_search_params = any(query_data.get(k) for k in SEARCH_PARAM_KEYS)
+    form = CarSearchFilterForm(query_data if has_search_params else None)
 
     if form.is_bound and form.is_valid():
         brand = form.cleaned_data.get('brand')
         model_query = form.cleaned_data.get('model_query')
+        min_price = form.cleaned_data.get('min_price')
         max_price = form.cleaned_data.get('max_price')
         capacity = form.cleaned_data.get('capacity')
         start_date = form.cleaned_data.get('start_date')
@@ -54,7 +64,7 @@ def car_list_view(request):
         cars = (
             cars.by_brand(brand)
             .search(model_query)
-            .price_range(max_price=max_price)
+            .price_range(min_price=min_price, max_price=max_price)
             .min_capacity(capacity)
             .available_for_dates(start_date, end_date)
         )
@@ -64,33 +74,67 @@ def car_list_view(request):
     cars = cars.order_by(sort_field)
 
     active_filter_params = {
-        k: request.GET.get(k)
+        k: query_data.get(k)
         for k in SEARCH_PARAM_KEYS
-        if request.GET.get(k)
+        if query_data.get(k)
     }
-    total_results = cars.count()
+    paginator = Paginator(cars, FLEET_PAGE_SIZE)
+    page_obj = paginator.get_page(request.GET.get('page'))
+    total_results = paginator.count
+
+    price_bounds = Car.objects.aggregate(
+        min_bound=Min('daily_price'),
+        max_bound=Max('daily_price'),
+    )
+    min_price_bound = int(price_bounds['min_bound'] or 500000)
+    max_price_bound = int(price_bounds['max_bound'] or 20000000)
+    if max_price_bound <= min_price_bound:
+        max_price_bound = min_price_bound + 5000000
+
+    pagination_params = {**active_filter_params, 'view': view_mode, 'sort': sort_by}
+    pagination_query = urlencode(pagination_params)
+
     if active_filter_params:
         logger.info(
             f'Fleet search executed | filters={active_filter_params} | sort={sort_by} '
-            f'| view={view_mode} | results={total_results}'
+            f'| view={view_mode} | page={page_obj.number} | results={total_results}'
         )
     else:
         logger.debug(
-            f'Fleet list viewed without filters | sort={sort_by} | view={view_mode} | results={total_results}'
+            f'Fleet list viewed without filters | sort={sort_by} | view={view_mode} '
+            f'| page={page_obj.number} | results={total_results}'
         )
 
     context = {
-        'cars': cars,
+        'cars': page_obj,
+        'page_obj': page_obj,
         'form': form,
         'total_results': total_results,
         'view_mode': view_mode,
         'sort_by': sort_by,
         'sort_options': SORT_OPTIONS,
         'filter_query': urlencode(active_filter_params),
+        'pagination_query': pagination_query,
         'has_active_filters': bool(active_filter_params),
         'last_search': get_last_search_summary(request.session),
+        'min_price_bound': min_price_bound,
+        'max_price_bound': max_price_bound,
     }
-    response = render(request, 'fleet/car_list.html', context)
+
+    if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
+        results_html = render_to_string('partials/_car_grid_results.html', context, request=request)
+        response = JsonResponse({
+            'html': results_html,
+            'total_results': total_results,
+            'page_number': page_obj.number,
+            'num_pages': paginator.num_pages,
+            'view_mode': view_mode,
+            'sort_by': sort_by,
+            'filter_query': context['filter_query'],
+            'has_active_filters': context['has_active_filters'],
+        })
+    else:
+        response = render(request, 'fleet/car_list.html', context)
 
     cookie_kwargs = build_cookie_kwargs()
     if set_view_cookie:
@@ -128,6 +172,7 @@ def car_detail_view(request, pk):
 
 
 @manager_required(redirect_to='fleet:car_list', error_message='دسترسی غیرمجاز: این بخش مخصوص مدیران سامانه است.')
+@permission_required('fleet.can_manage_fleet', raise_exception=True)
 def manager_car_list_view(request):
     """
     پنل مدیریت ناوگان برای مدیر سامانه.
@@ -148,6 +193,7 @@ def manager_car_list_view(request):
 
 
 @manager_required(redirect_to='fleet:car_list', error_message='دسترسی غیرمجاز: تنها مدیران مجاز به تعریف خودرو هستند.')
+@permission_required('fleet.add_car', raise_exception=True)
 def car_create_view(request):
     """
     نمای افزودن خودرو جدید به ناوگان توسط مدیر سامانه.
@@ -176,6 +222,7 @@ def car_create_view(request):
 
 
 @manager_required(redirect_to='fleet:car_list', error_message='دسترسی غیرمجاز: تنها مدیران مجاز به ویرایش خودرو هستند.')
+@permission_required('fleet.change_car', raise_exception=True)
 def car_update_view(request, pk):
     """
     نمای ویرایش اطلاعات خودرو توسط مدیر سامانه.
@@ -204,6 +251,7 @@ def car_update_view(request, pk):
 
 
 @manager_required(redirect_to='fleet:car_list', error_message='دسترسی غیرمجاز.')
+@permission_required('fleet.change_car', raise_exception=True)
 @require_POST
 def car_status_change_view(request, pk):
     """
@@ -233,6 +281,7 @@ def car_status_change_view(request, pk):
 
 
 @manager_required(redirect_to='fleet:car_list', error_message='دسترسی غیرمجاز.')
+@permission_required('fleet.delete_car', raise_exception=True)
 @require_POST
 def car_delete_view(request, pk):
     """
@@ -260,6 +309,7 @@ def car_delete_view(request, pk):
 
 
 @manager_required(redirect_to='fleet:car_list', error_message='دسترسی غیرمجاز.')
+@permission_required('fleet.add_carbrand', raise_exception=True)
 def brand_create_view(request):
     """
     نمای افزودن برند جدید خودرو توسط مدیر.

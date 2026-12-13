@@ -141,11 +141,17 @@ class CarSearchFilterForm(forms.Form):
         label='مدل یا نام خودرو',
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'جستجو در نام و مدل...'})
     )
+    min_price = forms.DecimalField(
+        required=False,
+        min_value=0,
+        label='حداقل قیمت روزانه (تومان)',
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'مثال: ۵۰۰,۰۰۰', 'min': 0, 'step': 50000})
+    )
     max_price = forms.DecimalField(
         required=False,
         min_value=0,
         label='حداکثر قیمت روزانه (تومان)',
-        widget=forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'مثال: ۵,۰۰۰,۰۰۰'})
+        widget=forms.NumberInput(attrs={'class': 'form-control', 'placeholder': 'مثال: ۵,۰۰۰,۰۰۰', 'min': 0, 'step': 50000})
     )
     capacity = forms.IntegerField(
         required=False,
@@ -177,6 +183,11 @@ class CarSearchFilterForm(forms.Form):
                 self.add_error('start_date', 'تاریخ تحویل نمی‌تواند در گذشته باشد.')
             if end_date <= start_date:
                 self.add_error('end_date', 'تاریخ عودت باید بعد از تاریخ تحویل باشد.')
+
+        min_price = cleaned_data.get('min_price')
+        max_price = cleaned_data.get('max_price')
+        if min_price is not None and max_price is not None and min_price > max_price:
+            self.add_error('max_price', 'حداکثر قیمت نمی‌تواند کمتر از حداقل قیمت باشد.')
 
         return cleaned_data
 
