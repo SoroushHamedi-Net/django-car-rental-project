@@ -1,0 +1,1065 @@
+[
+  {
+    "model": "auth.group",
+    "fields": {
+      "name": "Managers",
+      "permissions": [
+        [
+          "view_notificationlog",
+          "core",
+          "notificationlog"
+        ],
+        [
+          "add_car",
+          "fleet",
+          "car"
+        ],
+        [
+          "can_manage_fleet",
+          "fleet",
+          "car"
+        ],
+        [
+          "change_car",
+          "fleet",
+          "car"
+        ],
+        [
+          "delete_car",
+          "fleet",
+          "car"
+        ],
+        [
+          "view_car",
+          "fleet",
+          "car"
+        ],
+        [
+          "add_carbrand",
+          "fleet",
+          "carbrand"
+        ],
+        [
+          "change_carbrand",
+          "fleet",
+          "carbrand"
+        ],
+        [
+          "view_carbrand",
+          "fleet",
+          "carbrand"
+        ],
+        [
+          "add_rentalcontract",
+          "rentals",
+          "rentalcontract"
+        ],
+        [
+          "can_complete_rental",
+          "rentals",
+          "rentalcontract"
+        ],
+        [
+          "can_review_rental",
+          "rentals",
+          "rentalcontract"
+        ],
+        [
+          "change_rentalcontract",
+          "rentals",
+          "rentalcontract"
+        ],
+        [
+          "view_rentalcontract",
+          "rentals",
+          "rentalcontract"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "auth.group",
+    "fields": {
+      "name": "Customers",
+      "permissions": [
+        [
+          "view_car",
+          "fleet",
+          "car"
+        ],
+        [
+          "view_carbrand",
+          "fleet",
+          "carbrand"
+        ],
+        [
+          "add_rentalcontract",
+          "rentals",
+          "rentalcontract"
+        ],
+        [
+          "change_rentalcontract",
+          "rentals",
+          "rentalcontract"
+        ],
+        [
+          "view_rentalcontract",
+          "rentals",
+          "rentalcontract"
+        ]
+      ]
+    }
+  },
+  {
+    "model": "accounts.customuser",
+    "fields": {
+      "password": "!2HcjghtkkI2JI29X967VagC1CPP7LEPYmwn2XyHG",
+      "last_login": "2026-12-01T16:39:21.135Z",
+      "is_superuser": true,
+      "username": "manager1",
+      "first_name": "سروش",
+      "last_name": "حامدی",
+      "email": "manager1@example.com",
+      "is_staff": true,
+      "is_active": true,
+      "date_joined": "2026-11-09T20:24:21.181Z",
+      "role": "MANAGER",
+      "phone_number": "09121111111",
+      "national_code": "0011223344",
+      "is_email_verified": true,
+      "is_phone_verified": true,
+      "groups": [
+        [
+          "Managers"
+        ]
+      ],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "accounts.customuser",
+    "fields": {
+      "password": "!HBjiyRsA5ppYDI4ZU4HlfVTDhS3g04pQeyuMaQ6C",
+      "last_login": "2026-12-02T07:18:08.352Z",
+      "is_superuser": false,
+      "username": "manager2",
+      "first_name": "نورا",
+      "last_name": "نوراسفرد",
+      "email": "manager2@example.com",
+      "is_staff": true,
+      "is_active": true,
+      "date_joined": "2026-11-09T20:24:21.386Z",
+      "role": "MANAGER",
+      "phone_number": "09122222222",
+      "national_code": "0022334455",
+      "is_email_verified": true,
+      "is_phone_verified": true,
+      "groups": [
+        [
+          "Managers"
+        ]
+      ],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "accounts.customuser",
+    "fields": {
+      "password": "!B52YYziKyhMtRIXFN2z7HeV68C3SlCI25NIgHZrj",
+      "last_login": "2026-12-02T07:18:54.785Z",
+      "is_superuser": false,
+      "username": "customer1",
+      "first_name": "علی",
+      "last_name": "محمدی",
+      "email": "ali@example.com",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2026-11-09T20:24:21.548Z",
+      "role": "CUSTOMER",
+      "phone_number": "09123333333",
+      "national_code": "0033445566",
+      "is_email_verified": true,
+      "is_phone_verified": false,
+      "groups": [
+        [
+          "Customers"
+        ]
+      ],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "accounts.customuser",
+    "fields": {
+      "password": "!YlSGh7gDcf1SZ46pldjx24qPW22grDLbxfoXRg3G",
+      "last_login": null,
+      "is_superuser": false,
+      "username": "customer2",
+      "first_name": "سارا",
+      "last_name": "کریمی",
+      "email": "sara@example.com",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2026-11-09T20:24:21.701Z",
+      "role": "CUSTOMER",
+      "phone_number": "09124444444",
+      "national_code": "0044556677",
+      "is_email_verified": true,
+      "is_phone_verified": false,
+      "groups": [
+        [
+          "Customers"
+        ]
+      ],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "accounts.customuser",
+    "fields": {
+      "password": "!Ie8gsPPajdXI8f72QLq5Umanmy7at6nOWgNeFzLq",
+      "last_login": null,
+      "is_superuser": false,
+      "username": "customer3",
+      "first_name": "رضا",
+      "last_name": "صادقی",
+      "email": "reza@example.com",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2026-11-09T20:24:21.854Z",
+      "role": "CUSTOMER",
+      "phone_number": "09125555555",
+      "national_code": "0055667788",
+      "is_email_verified": true,
+      "is_phone_verified": false,
+      "groups": [
+        [
+          "Customers"
+        ]
+      ],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "accounts.customuser",
+    "fields": {
+      "password": "!IfHzmjgmLrLhPsvt39QaRmErX2qe8iyQtWGlbWU2",
+      "last_login": "2026-12-01T08:46:35.091Z",
+      "is_superuser": false,
+      "username": "customer4",
+      "first_name": "مریم",
+      "last_name": "احمدی",
+      "email": "maryam@example.com",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2026-11-09T20:24:22.017Z",
+      "role": "CUSTOMER",
+      "phone_number": "09126666666",
+      "national_code": "0066778899",
+      "is_email_verified": true,
+      "is_phone_verified": false,
+      "groups": [
+        [
+          "Customers"
+        ]
+      ],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "accounts.customuser",
+    "fields": {
+      "password": "!7fTrS7Dp0YKxvS64fTWSByJLvOoWnc5oD46KzTTh",
+      "last_login": "2026-12-01T11:49:09.684Z",
+      "is_superuser": false,
+      "username": "customer5",
+      "first_name": "مشتری",
+      "last_name": "پنجم",
+      "email": "customer5@example.com",
+      "is_staff": false,
+      "is_active": true,
+      "date_joined": "2026-12-01T11:49:08.975Z",
+      "role": "CUSTOMER",
+      "phone_number": "09127777777",
+      "national_code": "0077889900",
+      "is_email_verified": false,
+      "is_phone_verified": false,
+      "groups": [
+        [
+          "Customers"
+        ]
+      ],
+      "user_permissions": []
+    }
+  },
+  {
+    "model": "fleet.carbrand",
+    "pk": 1,
+    "fields": {
+      "name": "مرسدس بنز",
+      "country": "آلمان",
+      "logo": "",
+      "created_at": "2026-11-09T20:24:22.191Z"
+    }
+  },
+  {
+    "model": "fleet.carbrand",
+    "pk": 2,
+    "fields": {
+      "name": "تویوتا",
+      "country": "ژاپن",
+      "logo": "",
+      "created_at": "2026-11-09T20:24:22.193Z"
+    }
+  },
+  {
+    "model": "fleet.carbrand",
+    "pk": 3,
+    "fields": {
+      "name": "هیوندای",
+      "country": "کره جنوبی",
+      "logo": "",
+      "created_at": "2026-11-09T20:24:22.195Z"
+    }
+  },
+  {
+    "model": "fleet.carbrand",
+    "pk": 4,
+    "fields": {
+      "name": "کیا",
+      "country": "کره جنوبی",
+      "logo": "",
+      "created_at": "2026-11-09T20:24:22.196Z"
+    }
+  },
+  {
+    "model": "fleet.carbrand",
+    "pk": 5,
+    "fields": {
+      "name": "پژو",
+      "country": "فرانسه",
+      "logo": "",
+      "created_at": "2026-11-09T20:24:22.197Z"
+    }
+  },
+  {
+    "model": "fleet.car",
+    "pk": 1,
+    "fields": {
+      "brand": 1,
+      "model_name": "C200",
+      "year": 2020,
+      "daily_price": "9500000",
+      "capacity": 5,
+      "features": "کیت AMG، رادار نقطه کور، صندلی چرم طبیعی، سیستم صوتی برمستر، بیمه بدنه کامل",
+      "status": "AVAILABLE",
+      "pickup_address": "تهران، سعادت‌آباد، خیابان سرو غربی",
+      "latitude": 35.7765,
+      "longitude": 51.3688,
+      "image": "",
+      "created_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-09T20:24:22.202Z",
+      "updated_at": "2026-11-09T20:24:22.202Z"
+    }
+  },
+  {
+    "model": "fleet.car",
+    "pk": 2,
+    "fields": {
+      "brand": 1,
+      "model_name": "E250",
+      "year": 2021,
+      "daily_price": "14000000",
+      "capacity": 5,
+      "features": "سقف پانوراما، اتوپارک، دوربین ۳۶۰ درجه، کروز کنترل هوشمند، پکیج اختصاصی VIP",
+      "status": "RENTED",
+      "pickup_address": "تهران، نیاوران، سه راه یاسر",
+      "latitude": 35.8152,
+      "longitude": 51.4678,
+      "image": "",
+      "created_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-09T20:24:22.209Z",
+      "updated_at": "2026-11-09T20:24:22.209Z"
+    }
+  },
+  {
+    "model": "fleet.car",
+    "pk": 3,
+    "fields": {
+      "brand": 2,
+      "model_name": "Camry",
+      "year": 2018,
+      "daily_price": "4800000",
+      "capacity": 5,
+      "features": "هیبرید، مصرف سوخت فوق‌العاده کم، سواری نرم و راحت، سیستم صوتی JBL",
+      "status": "AVAILABLE",
+      "pickup_address": "تهران، میدان ونک، خیابان گاندی",
+      "latitude": 35.7575,
+      "longitude": 51.4116,
+      "image": "",
+      "created_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-09T20:24:22.211Z",
+      "updated_at": "2026-11-09T20:24:22.211Z"
+    }
+  },
+  {
+    "model": "fleet.car",
+    "pk": 4,
+    "fields": {
+      "brand": 2,
+      "model_name": "RAV4",
+      "year": 2019,
+      "daily_price": "6500000",
+      "capacity": 5,
+      "features": "دو دیفرانسیل AWD، گرمکن صندلی‌ها، سیستم کنترل کشش در سراشیبی، مانیتور لمسی بزرگ",
+      "status": "AVAILABLE",
+      "pickup_address": "تهران، شهرک غرب، بلوار دادمان",
+      "latitude": 35.7612,
+      "longitude": 51.3789,
+      "image": "",
+      "created_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-09T20:24:22.213Z",
+      "updated_at": "2026-11-09T20:24:22.213Z"
+    }
+  },
+  {
+    "model": "fleet.car",
+    "pk": 5,
+    "fields": {
+      "brand": 3,
+      "model_name": "Sonata LF",
+      "year": 2017,
+      "daily_price": "3900000",
+      "capacity": 5,
+      "features": "فول کامل، درایو مود، ترمز دستی برقی، اتوهلد، پرده عقب برقی",
+      "status": "AVAILABLE",
+      "pickup_address": "تهران، صادقیه، بلوار فردوس شرق",
+      "latitude": 35.7208,
+      "longitude": 51.3142,
+      "image": "",
+      "created_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-09T20:24:22.214Z",
+      "updated_at": "2026-11-09T20:24:22.214Z"
+    }
+  },
+  {
+    "model": "fleet.car",
+    "pk": 6,
+    "fields": {
+      "brand": 3,
+      "model_name": "Santa Fe",
+      "year": 2018,
+      "daily_price": "5800000",
+      "capacity": 7,
+      "features": "۷ نفره خانوادگی، دو دیفرانسیل، صندوق برقی، چک فنی دوره‌ای و سرویس لنت و تعویض روغن",
+      "status": "MAINTENANCE",
+      "pickup_address": "تهران، میدان آزادی، تعمیرگاه مرکزی سامانه",
+      "latitude": 35.6997,
+      "longitude": 51.3541,
+      "image": "",
+      "created_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-09T20:24:22.215Z",
+      "updated_at": "2026-11-09T20:24:22.215Z"
+    }
+  },
+  {
+    "model": "fleet.car",
+    "pk": 7,
+    "fields": {
+      "brand": 4,
+      "model_name": "Sportage",
+      "year": 2017,
+      "daily_price": "4500000",
+      "capacity": 5,
+      "features": "سقف شیشه‌ای پانوراما، تهویه دوگانه اتوماتیک، شیب‌سنج، رینگ ۱۸ اینچی اسپرت",
+      "status": "AVAILABLE",
+      "pickup_address": "تهران، میدان آرژانتین، خیابان وزرا",
+      "latitude": 35.739,
+      "longitude": 51.416,
+      "image": "",
+      "created_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-09T20:24:22.217Z",
+      "updated_at": "2026-11-09T20:24:22.217Z"
+    }
+  },
+  {
+    "model": "fleet.car",
+    "pk": 8,
+    "fields": {
+      "brand": 4,
+      "model_name": "Cerato",
+      "year": 2016,
+      "daily_price": "2600000",
+      "capacity": 5,
+      "features": "موتور ۲۰۰۰ سی‌سی، پدال شیفتر پشت فرمان، کی‌لس استارت، بیمه شخص ثالث و بدنه کامل",
+      "status": "RENTED",
+      "pickup_address": "تهران، پاسداران، گلستان پنجم",
+      "latitude": 35.7711,
+      "longitude": 51.4645,
+      "image": "",
+      "created_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-09T20:24:22.218Z",
+      "updated_at": "2026-11-09T20:24:22.218Z"
+    }
+  },
+  {
+    "model": "fleet.car",
+    "pk": 9,
+    "fields": {
+      "brand": 5,
+      "model_name": "206 SD",
+      "year": 1399,
+      "daily_price": "950000",
+      "capacity": 4,
+      "features": "صندوق‌دار V8، بسیار تمیز و کم‌مصرف، مناسب سفرهای شهری و اقتصادی، کولر و بخاری عالی",
+      "status": "AVAILABLE",
+      "pickup_address": "تهران، میدان هفت تیر، خیابان مفتح شمالی",
+      "latitude": 35.7225,
+      "longitude": 51.4284,
+      "image": "",
+      "created_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-09T20:24:22.220Z",
+      "updated_at": "2026-11-09T20:24:22.220Z"
+    }
+  },
+  {
+    "model": "fleet.car",
+    "pk": 10,
+    "fields": {
+      "brand": 5,
+      "model_name": "207i MC",
+      "year": 1401,
+      "daily_price": "1350000",
+      "capacity": 4,
+      "features": "سقف قرمز دو رنگ، مانیتور مالتی مدیا، کروز کنترل، فرمان برقی، رینگ آلومینیومی",
+      "status": "AVAILABLE",
+      "pickup_address": "تهران، پیروزی، خیابان نبرد شمالی",
+      "latitude": 35.6881,
+      "longitude": 51.4795,
+      "image": "",
+      "created_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-09T20:24:22.221Z",
+      "updated_at": "2026-11-09T20:24:22.221Z"
+    }
+  },
+  {
+    "model": "fleet.car",
+    "pk": 11,
+    "fields": {
+      "brand": 1,
+      "model_name": "Maybach",
+      "year": 2026,
+      "daily_price": "10000000",
+      "capacity": 4,
+      "features": "",
+      "status": "AVAILABLE",
+      "pickup_address": "تهران، میدان آزادی، دفتر مرکزی سامانه",
+      "latitude": 35.6892,
+      "longitude": 51.389,
+      "image": "",
+      "created_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-24T10:24:35.101Z",
+      "updated_at": "2026-11-24T10:24:35.101Z"
+    }
+  },
+  {
+    "model": "fleet.car",
+    "pk": 12,
+    "fields": {
+      "brand": 5,
+      "model_name": "206 SD",
+      "year": 2020,
+      "daily_price": "950000",
+      "capacity": 4,
+      "features": "صندوق‌دار V8، بسیار تمیز و کم‌مصرف، مناسب سفرهای شهری و اقتصادی، کولر و بخاری عالی",
+      "status": "AVAILABLE",
+      "pickup_address": "تهران، میدان هفت تیر، خیابان مفتح شمالی",
+      "latitude": 35.7225,
+      "longitude": 51.4284,
+      "image": "",
+      "created_by": [
+        "manager1"
+      ],
+      "created_at": "2026-12-13T23:22:03.833Z",
+      "updated_at": "2026-12-13T23:22:03.833Z"
+    }
+  },
+  {
+    "model": "fleet.car",
+    "pk": 13,
+    "fields": {
+      "brand": 5,
+      "model_name": "207i MC",
+      "year": 2022,
+      "daily_price": "1350000",
+      "capacity": 4,
+      "features": "سقف قرمز دو رنگ، مانیتور مالتی مدیا، کروز کنترل، فرمان برقی، رینگ آلومینیومی",
+      "status": "AVAILABLE",
+      "pickup_address": "تهران، پیروزی، خیابان نبرد شمالی",
+      "latitude": 35.6881,
+      "longitude": 51.4795,
+      "image": "",
+      "created_by": [
+        "manager1"
+      ],
+      "created_at": "2026-12-13T23:22:03.841Z",
+      "updated_at": "2026-12-13T23:22:03.841Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 1,
+    "fields": {
+      "contract_code": "CR-DEAC3DD7",
+      "customer": [
+        "customer1"
+      ],
+      "car": 2,
+      "start_date": "2026-11-07",
+      "end_date": "2026-11-12",
+      "daily_rate_snapshot": "14000000",
+      "total_price": "70000000",
+      "status": "APPROVED",
+      "manager_note": "قرارداد تایید و کلید و مدارک در نیاوران تحویل مشتری گردید.",
+      "reviewed_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-09T20:24:22.249Z",
+      "updated_at": "2026-11-09T20:24:22.249Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 2,
+    "fields": {
+      "contract_code": "CR-C4D35044",
+      "customer": [
+        "customer2"
+      ],
+      "car": 8,
+      "start_date": "2026-11-08",
+      "end_date": "2026-11-13",
+      "daily_rate_snapshot": "2600000",
+      "total_price": "13000000",
+      "status": "APPROVED",
+      "manager_note": "مدارک و ودیعه نقدی دریافت شد، خودرو در اجاره می‌باشد.",
+      "reviewed_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-09T20:24:22.252Z",
+      "updated_at": "2026-11-09T20:24:22.252Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 3,
+    "fields": {
+      "contract_code": "CR-BA5BB1F8",
+      "customer": [
+        "customer1"
+      ],
+      "car": 3,
+      "start_date": "2026-11-14",
+      "end_date": "2026-11-17",
+      "daily_rate_snapshot": "4800000",
+      "total_price": "14400000",
+      "status": "PENDING",
+      "manager_note": "",
+      "reviewed_by": null,
+      "created_at": "2026-11-09T20:24:22.254Z",
+      "updated_at": "2026-11-09T20:24:22.254Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 4,
+    "fields": {
+      "contract_code": "CR-D0C06049",
+      "customer": [
+        "customer3"
+      ],
+      "car": 5,
+      "start_date": "2026-11-11",
+      "end_date": "2026-11-15",
+      "daily_rate_snapshot": "3900000",
+      "total_price": "15600000",
+      "status": "PENDING",
+      "manager_note": "",
+      "reviewed_by": null,
+      "created_at": "2026-11-09T20:24:22.255Z",
+      "updated_at": "2026-11-09T20:24:22.255Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 5,
+    "fields": {
+      "contract_code": "CR-F8B44F6B",
+      "customer": [
+        "customer2"
+      ],
+      "car": 10,
+      "start_date": "2026-10-30",
+      "end_date": "2026-11-03",
+      "daily_rate_snapshot": "1350000",
+      "total_price": "5400000",
+      "status": "COMPLETED",
+      "manager_note": "خودرو بدون هیچ‌گونه خسارت تحویل گرفته و ودیعه مسترد شد.",
+      "reviewed_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-09T20:24:22.256Z",
+      "updated_at": "2026-11-09T20:24:22.256Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 6,
+    "fields": {
+      "contract_code": "CR-D8E48E77",
+      "customer": [
+        "customer4"
+      ],
+      "car": 1,
+      "start_date": "2026-11-04",
+      "end_date": "2026-11-06",
+      "daily_rate_snapshot": "9500000",
+      "total_price": "19000000",
+      "status": "REJECTED",
+      "manager_note": "عدم انطباق مدارک بارگذاری شده با هویت متقاضی.",
+      "reviewed_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-09T20:24:22.257Z",
+      "updated_at": "2026-11-09T20:24:22.257Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 7,
+    "fields": {
+      "contract_code": "CR-2A457056",
+      "customer": [
+        "customer1"
+      ],
+      "car": 2,
+      "start_date": "2026-11-21",
+      "end_date": "2026-11-26",
+      "daily_rate_snapshot": "14000000",
+      "total_price": "70000000",
+      "status": "APPROVED",
+      "manager_note": "قرارداد تایید و کلید و مدارک در نیاوران تحویل مشتری گردید.",
+      "reviewed_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-23T17:43:34.217Z",
+      "updated_at": "2026-11-23T17:43:34.217Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 8,
+    "fields": {
+      "contract_code": "CR-284F01D3",
+      "customer": [
+        "customer2"
+      ],
+      "car": 8,
+      "start_date": "2026-11-22",
+      "end_date": "2026-11-27",
+      "daily_rate_snapshot": "2600000",
+      "total_price": "13000000",
+      "status": "APPROVED",
+      "manager_note": "مدارک و ودیعه نقدی دریافت شد، خودرو در اجاره می‌باشد.",
+      "reviewed_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-23T17:43:34.231Z",
+      "updated_at": "2026-11-23T17:43:34.231Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 9,
+    "fields": {
+      "contract_code": "CR-7A264EEE",
+      "customer": [
+        "customer1"
+      ],
+      "car": 3,
+      "start_date": "2026-11-28",
+      "end_date": "2026-12-01",
+      "daily_rate_snapshot": "4800000",
+      "total_price": "14400000",
+      "status": "PENDING",
+      "manager_note": "",
+      "reviewed_by": null,
+      "created_at": "2026-11-23T17:43:34.234Z",
+      "updated_at": "2026-11-23T17:43:34.234Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 10,
+    "fields": {
+      "contract_code": "CR-C08AD8BE",
+      "customer": [
+        "customer3"
+      ],
+      "car": 5,
+      "start_date": "2026-11-25",
+      "end_date": "2026-11-29",
+      "daily_rate_snapshot": "3900000",
+      "total_price": "15600000",
+      "status": "PENDING",
+      "manager_note": "",
+      "reviewed_by": null,
+      "created_at": "2026-11-23T17:43:34.236Z",
+      "updated_at": "2026-11-23T17:43:34.236Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 11,
+    "fields": {
+      "contract_code": "CR-11968E00",
+      "customer": [
+        "customer2"
+      ],
+      "car": 10,
+      "start_date": "2026-11-13",
+      "end_date": "2026-11-17",
+      "daily_rate_snapshot": "1350000",
+      "total_price": "5400000",
+      "status": "COMPLETED",
+      "manager_note": "خودرو بدون هیچ‌گونه خسارت تحویل گرفته و ودیعه مسترد شد.",
+      "reviewed_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-23T17:43:34.238Z",
+      "updated_at": "2026-11-23T17:43:34.238Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 12,
+    "fields": {
+      "contract_code": "CR-C92D0ED0",
+      "customer": [
+        "customer4"
+      ],
+      "car": 1,
+      "start_date": "2026-11-18",
+      "end_date": "2026-11-20",
+      "daily_rate_snapshot": "9500000",
+      "total_price": "19000000",
+      "status": "REJECTED",
+      "manager_note": "عدم انطباق مدارک بارگذاری شده با هویت متقاضی.",
+      "reviewed_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-23T17:43:34.240Z",
+      "updated_at": "2026-11-23T17:43:34.240Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 14,
+    "fields": {
+      "contract_code": "CR-9AF1FBF7",
+      "customer": [
+        "customer1"
+      ],
+      "car": 11,
+      "start_date": "2026-11-25",
+      "end_date": "2026-12-02",
+      "daily_rate_snapshot": "10000000",
+      "total_price": "70000000",
+      "status": "REJECTED",
+      "manager_note": "",
+      "reviewed_by": [
+        "manager1"
+      ],
+      "created_at": "2026-11-24T16:24:19.105Z",
+      "updated_at": "2026-11-24T16:25:24.197Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 15,
+    "fields": {
+      "contract_code": "CR-29182F78",
+      "customer": [
+        "customer1"
+      ],
+      "car": 2,
+      "start_date": "2026-12-12",
+      "end_date": "2026-12-17",
+      "daily_rate_snapshot": "14000000",
+      "total_price": "70000000",
+      "status": "APPROVED",
+      "manager_note": "قرارداد تایید و کلید و مدارک در نیاوران تحویل مشتری گردید.",
+      "reviewed_by": [
+        "manager1"
+      ],
+      "created_at": "2026-12-13T23:22:03.880Z",
+      "updated_at": "2026-12-13T23:22:03.880Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 16,
+    "fields": {
+      "contract_code": "CR-426CD468",
+      "customer": [
+        "customer2"
+      ],
+      "car": 8,
+      "start_date": "2026-12-13",
+      "end_date": "2026-12-18",
+      "daily_rate_snapshot": "2600000",
+      "total_price": "13000000",
+      "status": "APPROVED",
+      "manager_note": "مدارک و ودیعه نقدی دریافت شد، خودرو در اجاره می‌باشد.",
+      "reviewed_by": [
+        "manager1"
+      ],
+      "created_at": "2026-12-13T23:22:03.888Z",
+      "updated_at": "2026-12-13T23:22:03.888Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 17,
+    "fields": {
+      "contract_code": "CR-00B2C857",
+      "customer": [
+        "customer1"
+      ],
+      "car": 3,
+      "start_date": "2026-12-19",
+      "end_date": "2026-12-22",
+      "daily_rate_snapshot": "4800000",
+      "total_price": "14400000",
+      "status": "PENDING",
+      "manager_note": "",
+      "reviewed_by": null,
+      "created_at": "2026-12-13T23:22:03.893Z",
+      "updated_at": "2026-12-13T23:22:03.893Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 18,
+    "fields": {
+      "contract_code": "CR-76E65F76",
+      "customer": [
+        "customer3"
+      ],
+      "car": 5,
+      "start_date": "2026-12-16",
+      "end_date": "2026-12-20",
+      "daily_rate_snapshot": "3900000",
+      "total_price": "15600000",
+      "status": "PENDING",
+      "manager_note": "",
+      "reviewed_by": null,
+      "created_at": "2026-12-13T23:22:03.898Z",
+      "updated_at": "2026-12-13T23:22:03.898Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 19,
+    "fields": {
+      "contract_code": "CR-D8360335",
+      "customer": [
+        "customer2"
+      ],
+      "car": 13,
+      "start_date": "2026-12-04",
+      "end_date": "2026-12-08",
+      "daily_rate_snapshot": "1350000",
+      "total_price": "5400000",
+      "status": "COMPLETED",
+      "manager_note": "خودرو بدون هیچ‌گونه خسارت تحویل گرفته و ودیعه مسترد شد.",
+      "reviewed_by": [
+        "manager1"
+      ],
+      "created_at": "2026-12-13T23:22:03.903Z",
+      "updated_at": "2026-12-13T23:22:03.903Z"
+    }
+  },
+  {
+    "model": "rentals.rentalcontract",
+    "pk": 20,
+    "fields": {
+      "contract_code": "CR-B29DCB14",
+      "customer": [
+        "customer4"
+      ],
+      "car": 1,
+      "start_date": "2026-12-09",
+      "end_date": "2026-12-11",
+      "daily_rate_snapshot": "9500000",
+      "total_price": "19000000",
+      "status": "REJECTED",
+      "manager_note": "عدم انطباق مدارک بارگذاری شده با هویت متقاضی.",
+      "reviewed_by": [
+        "manager1"
+      ],
+      "created_at": "2026-12-13T23:22:03.908Z",
+      "updated_at": "2026-12-13T23:22:03.909Z"
+    }
+  },
+  {
+    "model": "core.notificationlog",
+    "pk": 1,
+    "fields": {
+      "recipient": [
+        "customer1"
+      ],
+      "channel": "EMAIL",
+      "subject": "تأیید قرارداد اجاره خودرو",
+      "message": "قرارداد اجاره خودرو مرسدس بنز E250 با موفقیت تأیید و آماده تحویل در نیاوران است.",
+      "is_sent": true,
+      "created_at": "2026-12-13T23:22:03.916Z"
+    }
+  },
+  {
+    "model": "core.notificationlog",
+    "pk": 2,
+    "fields": {
+      "recipient": [
+        "customer1"
+      ],
+      "channel": "SMS",
+      "subject": "کد تأیید شماره همراه (OTP)",
+      "message": "کد تأیید شش‌رقمی شما در سامانه اجاره خودرو با موفقیت تأیید گردید.",
+      "is_sent": true,
+      "created_at": "2026-12-13T23:22:03.918Z"
+    }
+  }
+]
