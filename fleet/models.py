@@ -219,6 +219,9 @@ class Car(models.Model):
         verbose_name = 'خودرو'
         verbose_name_plural = 'ناوگان خودروها'
         ordering = ['-created_at']
+        permissions = [
+            ('can_manage_fleet', 'امکان مدیریت کامل ناوگان خودرو'),
+        ]
 
     def __str__(self):
         return f"{self.brand.name} {self.model_name} ({self.year}) - {self.get_status_display()}"

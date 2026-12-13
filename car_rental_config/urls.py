@@ -21,3 +21,6 @@ urlpatterns = [
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+handler403 = 'core.views.custom_403_view'
+handler404 = 'core.views.custom_404_view'

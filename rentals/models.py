@@ -159,6 +159,10 @@ class RentalContract(models.Model):
         indexes = [
             models.Index(fields=['car', 'status', 'start_date', 'end_date'], name='rental_overlap_idx'),
         ]
+        permissions = [
+            ('can_review_rental', 'امکان بررسی، تأیید یا رد قراردادهای اجاره'),
+            ('can_complete_rental', 'امکان ثبت بازگشت خودرو و اتمام قرارداد'),
+        ]
 
     def __str__(self):
         return f"قرارداد {self.contract_code} - {self.car} ({self.get_status_display()})"
