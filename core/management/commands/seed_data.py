@@ -5,6 +5,8 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 from accounts.models import CustomUser
+from accounts.permissions import ensure_groups_and_permissions, sync_user_groups
+from core.models import NotificationLog
 from fleet.models import CarBrand, Car
 from rentals.models import RentalContract
 
@@ -31,6 +33,7 @@ class Command(BaseCommand):
         customer_password = env_customer_password or secrets.token_urlsafe(12)
 
         self.stdout.write(self.style.NOTICE('شروع بارگذاری داده‌های اولیه سامانه اجاره خودرو...'))
+        ensure_groups_and_permissions()
 
         # ۱. ساخت کاربران مدیر (Managers)
         admin_created = False
@@ -110,7 +113,10 @@ class Command(BaseCommand):
         if customer_created and not env_customer_password:
             self.stdout.write(self.style.WARNING(f'رمز عبور موقت مشتریان (SEED_CUSTOMER_PASSWORD): {customer_password}'))
 
-        self.stdout.write(self.style.SUCCESS(f'{len(customers)} کاربر مشتری آماده شد.'))
+        for existing_user in CustomUser.objects.all():
+            sync_user_groups(existing_user)
+
+        self.stdout.write(self.style.SUCCESS(f'{len(customers)} کاربر مشتری آماده شد و گروه‌های مجوز همگام‌سازی گردید.'))
 
         # ۳. ساخت ۵ برند مطرح خودرو
         brands_data = [
@@ -143,7 +149,7 @@ class Command(BaseCommand):
 
         cars = []
         for brand, model_name, year, price, capacity, status, address, lat, lng, features in cars_data:
-            car, _ = Car.objects.get_or_create(
+            car, created = Car.objects.get_or_create(
                 brand=brand,
                 model_name=model_name,
                 year=year,
@@ -158,6 +164,10 @@ class Command(BaseCommand):
                     'created_by': manager1,
                 }
             )
+            if not created and (car.latitude is None or car.longitude is None):
+                car.latitude = lat
+                car.longitude = lng
+                car.save(update_fields=['latitude', 'longitude'])
             cars.append(car)
 
         self.stdout.write(self.style.SUCCESS(f'{len(cars)} خودرو در ناوگان آماده‌سازی گردید.'))
@@ -190,6 +200,22 @@ class Command(BaseCommand):
                 )
                 contract.save()
                 created_contracts_count += 1
+
+        if not NotificationLog.objects.exists() and customers:
+            NotificationLog.objects.create(
+                recipient=customers[0],
+                channel='EMAIL',
+                subject='تأیید قرارداد اجاره خودرو',
+                message='قرارداد اجاره خودرو مرسدس بنز E250 با موفقیت تأیید و آماده تحویل در نیاوران است.',
+                is_sent=True,
+            )
+            NotificationLog.objects.create(
+                recipient=customers[0],
+                channel='SMS',
+                subject='کد تأیید شماره همراه (OTP)',
+                message='کد تأیید شش‌رقمی شما در سامانه اجاره خودرو با موفقیت تأیید گردید.',
+                is_sent=True,
+            )
 
         self.stdout.write(self.style.SUCCESS(f'{created_contracts_count} قرارداد نمونه با موفقیت در سیستم ثبت گردید.'))
         self.stdout.write(self.style.SUCCESS('بارگذاری داده‌های اولیه با موفقیت کامل انجام شد!'))

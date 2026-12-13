@@ -150,7 +150,7 @@
     <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
         {% for car in featured_cars %}
             <div class="col">
-                {% include 'fleet/_car_card.html' %}
+                {% include 'partials/_car_card.html' %}
             </div>
         {% empty %}
             <div class="col-12 text-center py-5">
@@ -202,7 +202,7 @@
     <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
         {% for car in recently_viewed_cars %}
             <div class="col">
-                {% include 'fleet/_car_card.html' %}
+                {% include 'partials/_car_card.html' %}
             </div>
         {% endfor %}
     </div>

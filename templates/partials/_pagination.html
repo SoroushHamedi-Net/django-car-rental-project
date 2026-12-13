@@ -1,0 +1,55 @@
+{% if page_obj and page_obj.paginator.num_pages > 1 %}
+<nav aria-label="صفحه‌بندی نتایج" class="mt-4">
+    <ul class="pagination justify-content-center flex-wrap gap-1 mb-0">
+        {% if page_obj.has_previous %}
+            <li class="page-item">
+                <a class="page-link rounded-3 ajax-page-link"
+                   data-page="{{ page_obj.previous_page_number }}"
+                   href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ page_obj.previous_page_number }}"
+                   aria-label="صفحه قبلی">
+                    <i class="bi bi-chevron-right small"></i> قبلی
+                </a>
+            </li>
+        {% else %}
+            <li class="page-item disabled">
+                <span class="page-link rounded-3"><i class="bi bi-chevron-right small"></i> قبلی</span>
+            </li>
+        {% endif %}
+
+        {% for num in page_obj.paginator.page_range %}
+            {% if num == page_obj.number %}
+                <li class="page-item active" aria-current="page">
+                    <span class="page-link rounded-3 tabular-nums">{{ num }}</span>
+                </li>
+            {% elif num == 1 or num == page_obj.paginator.num_pages or num >= page_obj.number|add:'-2' and num <= page_obj.number|add:'2' %}
+                <li class="page-item">
+                    <a class="page-link rounded-3 tabular-nums ajax-page-link"
+                       data-page="{{ num }}"
+                       href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ num }}">
+                        {{ num }}
+                    </a>
+                </li>
+            {% elif num == page_obj.number|add:'-3' or num == page_obj.number|add:'3' %}
+                <li class="page-item disabled">
+                    <span class="page-link rounded-3">…</span>
+                </li>
+            {% endif %}
+        {% endfor %}
+
+        {% if page_obj.has_next %}
+            <li class="page-item">
+                <a class="page-link rounded-3 ajax-page-link"
+                   data-page="{{ page_obj.next_page_number }}"
+                   href="?{% if pagination_query %}{{ pagination_query }}&{% endif %}page={{ page_obj.next_page_number }}"
+                   aria-label="صفحه بعدی">
+                    بعدی <i class="bi bi-chevron-left small"></i>
+                </a>
+            </li>
+        {% else %}
+            <li class="page-item disabled">
+                <span class="page-link rounded-3">بعدی <i class="bi bi-chevron-left small"></i></span>
+            </li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
