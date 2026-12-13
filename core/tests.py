@@ -1,4 +1,5 @@
 from io import StringIO
+from unittest.mock import patch
 from django.contrib.auth.models import AnonymousUser
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
@@ -11,7 +12,8 @@ from accounts.models import CustomUser
 from fleet.models import Car
 from .middleware import RequestLoggingMiddleware
 from .models import NotificationLog
-from .views import home_view
+from .notifications import send_email_notification
+from .views import custom_403_view, custom_404_view, home_view
 
 
 class CoreHomeAndSeedTests(TestCase):
@@ -138,3 +140,24 @@ class CorePhase3ManagerCookiesLoggingTests(TestCase):
         with self.assertLogs('core', level='ERROR') as cm_exc:
             middleware_ok.process_exception(req_403, RuntimeError('boom'))
         self.assertIn('Unhandled exception', '\n'.join(cm_exc.output))
+
+    def test_custom_403_and_404_handlers_and_email_failure_logging(self):
+        req_403 = self._make_home_request()
+        req_403.user = self.user
+        with self.assertLogs('car_rental.security', level='WARNING') as cm_403:
+            resp_403 = custom_403_view(req_403, exception=PermissionError('denied'))
+        self.assertEqual(resp_403.status_code, 403)
+        self.assertIn('عدم دسترسی مجاز', resp_403.content.decode('utf-8'))
+        self.assertIn('403 Forbidden handler triggered', '\n'.join(cm_403.output))
+
+        resp_404 = self.client.get('/this-route-does-not-exist-phase4/')
+        self.assertEqual(resp_404.status_code, 404)
+        self.assertIn('صفحه مورد نظر یافت نشد', resp_404.content.decode('utf-8'))
+
+        # خطا در ارسال ایمیل نباید باعث کرش شود و باید is_sent=False ثبت کند
+        self.user.email = 'fail@example.com'
+        self.user.save(update_fields=['email'])
+        with patch('core.notifications.send_mail', side_effect=OSError('SMTP down')):
+            with self.assertLogs('core', level='ERROR'):
+                log_entry = send_email_notification(self.user, 'تست خطا', 'متن تست')
+        self.assertFalse(log_entry.is_sent)

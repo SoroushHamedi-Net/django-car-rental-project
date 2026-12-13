@@ -1,13 +1,18 @@
 from datetime import timedelta
 from django.conf import settings
-from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.models import AnonymousUser, Group
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
-from django.test import RequestFactory, TestCase
+from django.core import mail
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import resolve, reverse
 from django.utils import timezone
+from core.models import NotificationLog
+from fleet.models import Car, CarBrand
+from rentals.models import RentalContract
 from .forms import ProfileUpdateForm, UserRegistrationForm, normalize_digits
-from .models import CustomUser, VerificationToken
+from .models import MAX_OTP_ATTEMPTS, CustomUser, VerificationToken
+from .permissions import CUSTOMERS_GROUP_NAME, MANAGERS_GROUP_NAME
 from .views import login_view, profile_view, register_view
 
 
@@ -309,3 +314,195 @@ class AccountsPhase3ManagerSessionLoggingTests(TestCase):
         self.assertIn('Unauthorized manager-route access attempt', joined_sec)
         self.assertIn('Logout success', joined_sec)
         self.assertNotIn(secret_pw, joined_sec)
+
+
+class AccountsPhase4VerificationPermissionsDashboardTests(TestCase):
+    def setUp(self):
+        self.manager = CustomUser.objects.create_user(
+            username='p4_mgr',
+            email='mgr@example.com',
+            password='Password123!',
+            phone_number='09128000001',
+            role='MANAGER',
+        )
+        self.customer = CustomUser.objects.create_user(
+            username='p4_cust',
+            email='cust@example.com',
+            password='Password123!',
+            phone_number='09128000002',
+            role='CUSTOMER',
+        )
+
+    @override_settings(DEBUG=True)
+    def test_email_verification_on_register_verify_reuse_expiry_and_resend(self):
+        payload = {
+            'username': 'email_new_user',
+            'first_name': 'مهسا',
+            'last_name': 'موسوی',
+            'email': 'mahsa@example.com',
+            'phone_number': '09128000099',
+            'national_code': '0012345679',
+            'password1': 'StrongPass123!',
+            'password2': 'StrongPass123!',
+        }
+        reg_resp = self.client.post(reverse('accounts:register'), data=payload)
+        self.assertEqual(reg_resp.status_code, 302)
+
+        new_user = CustomUser.objects.get(username='email_new_user')
+        self.assertFalse(new_user.is_email_verified)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertTrue(NotificationLog.objects.for_user(new_user).by_channel('EMAIL').sent().exists())
+
+        token_obj = VerificationToken.objects.for_user(new_user).by_type('EMAIL').valid().first()
+        self.assertIsNotNone(token_obj)
+
+        # بررسی نمایش بنر حالت تست محلی پس از ریدایرکت در DEBUG=True
+        home_resp = self.client.get(reverse('core:home'))
+        self.assertIn('حالت تست محلی', home_resp.content.decode('utf-8'))
+        self.assertIn(token_obj.token, home_resp.content.decode('utf-8'))
+
+        # ارسال مجدد سریع باید محدود شود
+        throttle_resp = self.client.post(reverse('accounts:resend_email_verification'), follow=True)
+        self.assertIn('ثانیه', throttle_resp.content.decode('utf-8'))
+
+        # تأیید موفق ایمیل با توکن معتبر
+        verify_resp = self.client.get(reverse('accounts:verify_email', args=[token_obj.token]))
+        self.assertEqual(verify_resp.status_code, 302)
+        new_user.refresh_from_db()
+        token_obj.refresh_from_db()
+        self.assertTrue(new_user.is_email_verified)
+        self.assertTrue(token_obj.is_used)
+
+        # استفاده مجدد از همان توکن باید رد و در لاگ امنیتی ثبت شود
+        with self.assertLogs('car_rental.security', level='WARNING') as cm_reuse:
+            reuse_resp = self.client.get(reverse('accounts:verify_email', args=[token_obj.token]), follow=True)
+        self.assertIn('Invalid or expired email verification token attempt', '\n'.join(cm_reuse.output))
+        self.assertIn('نامعتبر یا منقضی', reuse_resp.content.decode('utf-8'))
+
+        # بعد از گذشت زمان انقضا، ارسال مجدد باید توکن جدید صادر و قبلی را باطل کند
+        self.customer.is_email_verified = False
+        self.customer.save(update_fields=['is_email_verified'])
+        old_token = VerificationToken.objects.create(
+            user=self.customer,
+            token='expired-token-123',
+            token_type='EMAIL',
+        )
+        VerificationToken.objects.filter(pk=old_token.pk).update(
+            created_at=timezone.now() - timedelta(minutes=5),
+            expires_at=timezone.now() - timedelta(minutes=1),
+        )
+        self.client.force_login(self.customer)
+        resend_resp = self.client.post(reverse('accounts:resend_email_verification'))
+        self.assertEqual(resend_resp.status_code, 302)
+        old_token.refresh_from_db()
+        self.assertTrue(old_token.is_used)
+        self.assertEqual(VerificationToken.objects.for_user(self.customer).by_type('EMAIL').valid().count(), 1)
+
+    @override_settings(DEBUG=True)
+    def test_sms_otp_flow_persian_digits_and_max_attempts_lockout(self):
+        self.client.force_login(self.customer)
+
+        # ارسال کد OTP ۶ رقمی
+        send_resp = self.client.post(reverse('accounts:verify_sms'), data={'action': 'send'})
+        self.assertEqual(send_resp.status_code, 302)
+        sms_token = VerificationToken.objects.for_user(self.customer).by_type('SMS').valid().first()
+        self.assertIsNotNone(sms_token)
+        self.assertEqual(len(sms_token.token), 6)
+        self.assertTrue(NotificationLog.objects.for_user(self.customer).by_channel('SMS').sent().exists())
+
+        # ورود ۵ بار کد اشتباه باید توکن را باطل کند
+        wrong_code = '000000' if sms_token.token != '000000' else '999999'
+        for _ in range(MAX_OTP_ATTEMPTS):
+            with self.assertLogs('car_rental.security', level='WARNING'):
+                self.client.post(reverse('accounts:verify_sms'), data={'action': 'verify', 'otp_code': wrong_code})
+
+        sms_token.refresh_from_db()
+        self.assertEqual(sms_token.failed_attempts, MAX_OTP_ATTEMPTS)
+        self.assertTrue(sms_token.is_used)
+        self.assertFalse(sms_token.is_valid())
+
+        # صدور کد جدید و تأیید با ارقام فارسی
+        VerificationToken.objects.filter(pk=sms_token.pk).update(
+            created_at=timezone.now() - timedelta(minutes=2),
+        )
+        self.client.post(reverse('accounts:verify_sms'), data={'action': 'send'})
+        new_sms = VerificationToken.objects.for_user(self.customer).by_type('SMS').valid().first()
+        persian_digits = new_sms.token.translate(str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
+
+        ok_resp = self.client.post(
+            reverse('accounts:verify_sms'),
+            data={'action': 'verify', 'otp_code': persian_digits},
+        )
+        self.assertEqual(ok_resp.status_code, 302)
+        self.customer.refresh_from_db()
+        self.assertTrue(self.customer.is_phone_verified)
+
+    def test_django_groups_and_permissions_synced_with_user_role(self):
+        self.assertTrue(self.manager.groups.filter(name=MANAGERS_GROUP_NAME).exists())
+        self.assertTrue(self.customer.groups.filter(name=CUSTOMERS_GROUP_NAME).exists())
+        self.assertTrue(self.manager.has_perm('fleet.can_manage_fleet'))
+        self.assertTrue(self.manager.has_perm('rentals.can_review_rental'))
+        self.assertFalse(self.customer.has_perm('fleet.can_manage_fleet'))
+        self.assertTrue(self.customer.has_perm('rentals.add_rentalcontract'))
+
+        # ارتقای نقش به مدیر باید گروه و مجوزها را همگام کند
+        self.customer.role = 'MANAGER'
+        self.customer.save()
+        refreshed = CustomUser.objects.get(pk=self.customer.pk)
+        self.assertTrue(refreshed.groups.filter(name=MANAGERS_GROUP_NAME).exists())
+        self.assertFalse(refreshed.groups.filter(name=CUSTOMERS_GROUP_NAME).exists())
+        self.assertTrue(refreshed.has_perm('fleet.add_car'))
+
+    def test_dashboards_redirect_access_control_and_kpis(self):
+        brand = CarBrand.objects.create(name='تویوتا', country='ژاپن')
+        car = Car.objects.create(
+            brand=brand,
+            model_name='Camry',
+            year=2022,
+            daily_price=4000000,
+            capacity=5,
+            status='AVAILABLE',
+        )
+        today = timezone.localdate()
+        RentalContract.objects.create(
+            customer=self.customer,
+            car=car,
+            start_date=today + timedelta(days=2),
+            end_date=today + timedelta(days=5),
+            status='APPROVED',
+        )
+
+        # مشتری به داشبورد مشتری هدایت می‌شود و حق ورود به داشبورد مدیر را ندارد (۴۰۳)
+        self.client.force_login(self.customer)
+        redir_cust = self.client.get(reverse('accounts:dashboard'))
+        self.assertEqual(redir_cust.status_code, 302)
+        self.assertEqual(redir_cust.url, reverse('accounts:customer_dashboard'))
+
+        cust_dash = self.client.get(reverse('accounts:customer_dashboard'))
+        self.assertEqual(cust_dash.status_code, 200)
+        cust_html = cust_dash.content.decode('utf-8')
+        self.assertIn('12,000,000'.replace(',', '') if False else '12000000', cust_html)
+        self.assertIn('در انتظار تأیید', cust_html)
+
+        with self.assertLogs('car_rental.security', level='WARNING'):
+            forbid_mgr = self.client.get(reverse('accounts:manager_dashboard'))
+        self.assertEqual(forbid_mgr.status_code, 403)
+
+        # مدیر بدون مجوز (گروه حذف‌شده) باید ۴۰۳ بگیرد
+        managers_group = Group.objects.get(name=MANAGERS_GROUP_NAME)
+        self.manager.groups.remove(managers_group)
+        self.client.force_login(self.manager)
+        revoked_resp = self.client.get(reverse('accounts:manager_dashboard'))
+        self.assertEqual(revoked_resp.status_code, 403)
+
+        # بازگردانی گروه مدیر: دسترسی کامل ۲۰۰ و نمایش KPIها
+        self.manager.groups.add(managers_group)
+        mgr_redir = self.client.get(reverse('accounts:dashboard'))
+        self.assertEqual(mgr_redir.status_code, 302)
+        self.assertEqual(mgr_redir.url, reverse('accounts:manager_dashboard'))
+
+        mgr_dash = self.client.get(reverse('accounts:manager_dashboard'))
+        self.assertEqual(mgr_dash.status_code, 200)
+        mgr_html = mgr_dash.content.decode('utf-8')
+        self.assertIn('داشبورد اجرایی و مدیریت ناوگان', mgr_html)
+        self.assertIn('manager-chart-data', mgr_html)
