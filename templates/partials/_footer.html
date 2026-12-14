@@ -1,0 +1,50 @@
+<footer class="site-footer pt-5 pb-4 mt-5">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-lg-5 col-md-6">
+                <h5 class="text-white fw-bold mb-3 d-flex align-items-center gap-2">
+                    <span class="navbar-brand-mark" style="width: 32px; height: 32px; border-radius: 8px;">
+                        <i class="bi bi-car-front-fill small"></i>
+                    </span>
+                    سامانه رزرواسیون آنلاین اجاره خودرو
+                </h5>
+                <p class="footer-muted mb-0" style="line-height: 1.9;">
+                    سامانه جامع مدیریت و اجاره خودرو طراحی‌شده با استانداردهای مهندسی نرم‌افزار، پشتیبانی از گردش‌کار چندنقشی مدیر و مشتری، بررسی تداخلات زمانی قراردادها و نرخ‌گذاری شفاف.
+                </p>
+            </div>
+
+            <div class="col-lg-3 col-md-6">
+                <h6 class="text-white fw-bold mb-3">دسترسی سریع</h6>
+                <ul class="list-unstyled d-flex flex-column gap-2 mb-0">
+                    <li><a href="{% url 'core:home' %}"><i class="bi bi-chevron-left me-1 small text-royal"></i> صفحه اصلی</a></li>
+                    <li><a href="{% url 'fleet:car_list' %}"><i class="bi bi-chevron-left me-1 small text-royal"></i> مشاهده ناوگان خودروها</a></li>
+                    {% if user.is_authenticated %}
+                        <li><a href="{% url 'accounts:dashboard' %}"><i class="bi bi-chevron-left me-1 small text-royal"></i> داشبورد کاربری</a></li>
+                        <li><a href="{% url 'accounts:profile' %}"><i class="bi bi-chevron-left me-1 small text-royal"></i> پروفایل کاربری</a></li>
+                    {% else %}
+                        <li><a href="{% url 'accounts:register' %}"><i class="bi bi-chevron-left me-1 small text-royal"></i> ایجاد حساب کاربری</a></li>
+                        <li><a href="{% url 'accounts:login' %}"><i class="bi bi-chevron-left me-1 small text-royal"></i> ورود به سامانه</a></li>
+                    {% endif %}
+                </ul>
+            </div>
+
+            <div class="col-lg-4 col-md-12">
+                <h6 class="text-white fw-bold mb-3">پروژه پایانی مهندسی وب</h6>
+                <p class="footer-muted small mb-2">
+                    طراحی و پیاده‌سازی مبتنی بر فریم‌ورک Django و دیتابیس PostgreSQL به صورت دونفره (Pair Programming):
+                </p>
+                <div class="p-3 footer-team-box small">
+                    <div class="mb-1"><i class="bi bi-person-check-fill text-emerald me-1"></i> <strong>سروش حامدی</strong> (Soroush Hamedi)</div>
+                    <div><i class="bi bi-person-check-fill text-emerald me-1"></i> <strong>نورا نوراسفرد</strong> (Noora Norasfard)</div>
+                </div>
+            </div>
+        </div>
+
+        <hr class="border-secondary opacity-25 my-4">
+
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-center small footer-muted gap-2">
+            <div>© ۱۴۰۵ تمامی حقوق متعلق به سامانه اجاره خودرو دانشگاه می‌باشد.</div>
+            <div>طراحی شده با Bootstrap 5.3 RTL و پایتون جنگو</div>
+        </div>
+    </div>
+</footer>

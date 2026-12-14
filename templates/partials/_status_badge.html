@@ -1,0 +1,9 @@
+{% if kind == 'contract' %}
+    <span class="badge badge-contract-{{ status|lower }} px-3 py-1 rounded-pill">
+        {{ label }}
+    </span>
+{% else %}
+    <span class="badge badge-status-{{ status|lower }} px-3 py-1 rounded-pill {{ extra_classes|default:'' }}">
+        {{ label }}
+    </span>
+{% endif %}

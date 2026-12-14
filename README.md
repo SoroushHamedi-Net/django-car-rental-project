@@ -27,10 +27,25 @@
 ## ۲. پشته فناوری (Technology Stack)
 - **Backend:** Python 3.14 + Django 5.1
 - **Database:** PostgreSQL 18 + `psycopg2-binary`
-- **Frontend:** HTML5, CSS3, JavaScript (Fetch API / AJAX), Bootstrap 5 RTL, Vazirmatn Font
+- **Frontend:** HTML5, CSS3, JavaScript (Fetch API / AJAX), Bootstrap 5 RTL, Vazirmatn Font, Chart.js
 - **Maps:** Leaflet.js & OpenStreetMap
 - **Environment Management:** Python venv, `python-decouple` (.env)
 - **Version Control:** Git & GitHub (Co-authored Commits)
+
+---
+
+## ۲.۱. گزارش نهایی پروژه و وضعیت تکمیل فازها
+تمامی نیازمندی‌های **فازهای ۱، ۲، ۳ و ۴** به همراه کلیه **قابلیت‌های امتیازی (Bonus Features)** پیاده‌سازی و با **۵۹ تست خودکار موفق** اعتبارسنجی شده‌اند:
+- 📄 **گزارش نهایی پروژه (نسخه Markdown):** [docs/FINAL_PROJECT_REPORT.md](docs/FINAL_PROJECT_REPORT.md)
+- 📕 **گزارش نهایی آماده چاپ (نسخه PDF راست‌به‌چپ):** [docs/FINAL_PROJECT_REPORT.pdf](docs/FINAL_PROJECT_REPORT.pdf)
+
+### خلاصه امکانات پیاده‌سازی‌شده:
+- **احراز هویت دوکاناله:** تأیید ایمیل با توکن زمان‌دار و یک‌بارمصرف + تأیید موبایل با کد پیامکی ۶ رقمی (OTP)، محدودیت ۵ تلاش و بنر «حالت تست محلی» در `DEBUG=True`.
+- **اعلان‌های خودکار قراردادها:** ارسال و ثبت اعلان‌های ایمیل و پیامک در `NotificationLog` برای وضعیت‌های `PENDING`، `APPROVED`، `REJECTED`، `CANCELLED` و `COMPLETED`.
+- **کنترل دسترسی مبتنی بر مجوزهای جنگو (RBAC):** گروه‌های خودکار `Managers` و `Customers`، مجوزهای دامنه، `PermissionRequiredMixin` / `@permission_required` و صفحات اختصاصی `403.html` و `404.html`.
+- **ناوگان هوشمند و نقشه تحویل:** صفحه‌بندی (Pagination)، فیلتر محدوده قیمت با اسلایدر، جستجو و مرتب‌سازی زنده با `fetch()` (AJAX)، بررسی لحظه‌ای آزاد بودن تاریخ رزرو، و نقشه تعاملی Leaflet.js.
+- **داشبوردهای اختصاصی مشتری و مدیر:** آمار تجمیعی، نمودارهای Chart.js، صف فوری بررسی قراردادها و تاریخچه اعلان‌ها.
+- **سشن، کوکی و لاگینگ جامع:** ذخیره `last_search` و `recently_viewed_cars`، گزینه `remember_me`، کوکی‌های `HttpOnly` و لاگ‌های `app.log`، `errors.log` و `security.log`.
 
 ---
 
@@ -244,16 +259,16 @@ flowchart LR
 
 ## ۴. ساختار معماری پروژه (Modular Apps)
 پروژه از ۴ ماژول ساختاریافته تشکیل شده است:
-- `accounts`: مدل سفارشی کاربر (`CustomUser`)، سطوح دسترسی (`Manager` / `Customer`)، احراز هویت پیامکی/ایمیلی.
-- `fleet`: مدل برند (`CarBrand`)، مدل خودرو (`Car`)، مدیریت موقعیت جغرافیایی تحویل، وضعیت تعمیرگاه و فیلترها.
-- `rentals`: مدل قرارداد (`RentalContract`)، اعتبارسنجی تاریخ‌ها و تداخل زمانی، گردش کار تایید/رد و لغو.
-- `core`: صفحات اصلی، سیستم لاگینگ جامع، جدول اعلان‌ها (`NotificationLog`) و سرویس‌های سیستمی.
+- `accounts`: مدل سفارشی کاربر (`CustomUser`)، گروه‌ها و مجوزهای جنگو (`Managers` / `Customers`)، احراز هویت ایمیلی/پیامکی (OTP) و داشبوردهای مشتری و مدیر.
+- `fleet`: مدل برند (`CarBrand`)، مدل خودرو (`Car`)، موقعیت جغرافیایی تحویل روی نقشه Leaflet، صفحه‌بندی، فیلتر محدوده قیمت و جستجوی زنده AJAX.
+- `rentals`: مدل قرارداد (`RentalContract`)، اعتبارسنجی تاریخ‌ها و تداخل زمانی، API بررسی لحظه‌ای موجودی، گردش کار تایید/رد/لغو/بازگشت خودرو.
+- `core`: صفحات اصلی، سرویس متمرکز اعلان (`notifications.py`)، مدل `NotificationLog`، سیستم لاگینگ جامع، کنترلرهای ۴۰۳/۴۰۴ و دستور `seed_data`.
 
 ---
 
 ## ۵. راهنمای راه‌اندازی سریع (Getting Started)
 
-```bash
+```powershell
 # ۱. فعال‌سازی محیط مجازی
 .\venv\Scripts\activate
 
@@ -266,7 +281,14 @@ pip install -r requirements.txt
 # ۴. اعمال مایگریشن‌های دیتابیس PostgreSQL
 python manage.py migrate
 
-# ۵. اجرای سرور توسعه
+# ۵. بارگذاری غیرمخرب داده‌های نمونه (اختیاری - در محیط توسعه DEBUG=True)
+# رمز عبور مدیران و مشتریان را می‌توانید از طریق SEED_ADMIN_PASSWORD و SEED_CUSTOMER_PASSWORD تعیین کنید
+python manage.py seed_data
+
+# ۶. اجرای تست‌های خودکار
+python manage.py test
+
+# ۷. اجرای سرور توسعه
 python manage.py runserver
 ```
 
@@ -275,3 +297,6 @@ python manage.py runserver
 ## ۶. بکاپ‌های پایگاه داده (Database Backups)
 نسخه‌های پشتیبان مرحله به مرحله پایگاه‌داده در پوشه [backups/](backups/) نگهداری می‌شوند:
 - `backups/phase1_db_backup.json` & `backups/phase1_postgres.sql`
+- `backups/phase2_db_backup.json` & `backups/phase2_postgres.sql`
+- `backups/phase3_db_backup.json` & `backups/phase3_postgres.sql`
+- `backups/phase4_final_db_backup.json` & `backups/phase4_final_postgres.sql`

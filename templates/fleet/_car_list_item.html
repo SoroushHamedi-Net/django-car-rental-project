@@ -3,7 +3,7 @@
         <div class="col-md-4">
             <div class="car-list-media h-100">
                 {% if car.image %}
-                    <img src="{{ car.image.url }}" alt="{{ car.brand.name }} {{ car.model_name }}">
+                    <img src="{{ car.image.url }}" alt="{{ car.brand.name }} {{ car.model_name }}" loading="lazy">
                 {% else %}
                     <div class="w-100 h-100 d-flex align-items-center justify-content-center text-muted" style="min-height: 190px;">
                         <i class="bi bi-car-front fs-1 opacity-50"></i>

@@ -1,11 +1,15 @@
 from datetime import timedelta
+from django.contrib.auth.models import Group
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
+from django.core import mail
 from django.core.exceptions import ValidationError
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
 from accounts.models import CustomUser
+from accounts.permissions import MANAGERS_GROUP_NAME
+from core.models import NotificationLog
 from fleet.models import CarBrand, Car
 from .forms import RentalRequestForm
 from .models import (
@@ -517,3 +521,178 @@ class RentalPhase3ManagerAndLoggingTests(TestCase):
                 data={'status': 'APPROVED', 'manager_note': 'تایید شد'},
             )
         self.assertIn('Manager reviewed contract', '\n'.join(cm_review.output))
+
+
+class RentalPhase4NotificationsAjaxPaginationPermissionsTests(TestCase):
+    def setUp(self):
+        self.manager = CustomUser.objects.create_user(
+            username='p4_rental_mgr',
+            email='rmgr@example.com',
+            password='Password123!',
+            phone_number='09126000001',
+            role='MANAGER',
+        )
+        self.customer = CustomUser.objects.create_user(
+            username='p4_rental_cust',
+            email='rcust@example.com',
+            password='Password123!',
+            phone_number='09126000002',
+            role='CUSTOMER',
+        )
+        self.brand = CarBrand.objects.create(name='تویوتا', country='ژاپن')
+        self.car = Car.objects.create(
+            brand=self.brand,
+            model_name='RAV4',
+            year=2022,
+            daily_price=5000000,
+            capacity=5,
+            status='AVAILABLE',
+            pickup_address='تهران، شهرک غرب، بلوار دادمان',
+        )
+
+    def test_rental_lifecycle_dispatches_email_and_sms_notification_logs(self):
+        today = timezone.localdate()
+        self.client.force_login(self.customer)
+
+        # ۱. ثبت درخواست -> PENDING
+        self.client.post(
+            reverse('rentals:create_request', args=[self.car.pk]),
+            data={
+                'start_date': (today + timedelta(days=1)).isoformat(),
+                'end_date': (today + timedelta(days=4)).isoformat(),
+            },
+        )
+        contract1 = RentalContract.objects.for_customer(self.customer).first()
+        self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('EMAIL').sent().count(), 1)
+        self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('SMS').sent().count(), 1)
+
+        # ۲. تایید مدیر -> APPROVED (شامل آدرس تحویل در متن ایمیل)
+        self.client.force_login(self.manager)
+        self.client.post(
+            reverse('rentals:manager_contract_review', args=[contract1.pk]),
+            data={'status': 'APPROVED', 'manager_note': 'مدارک کامل است'},
+        )
+        self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('EMAIL').sent().count(), 2)
+        self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('SMS').sent().count(), 2)
+        self.assertIn(self.car.pickup_address, mail.outbox[-1].body)
+
+        # ۳. بازگشت خودرو -> COMPLETED
+        self.client.post(
+            reverse('rentals:complete_rental', args=[contract1.pk]),
+            data={'car_status': 'AVAILABLE', 'manager_note': 'تحویل بدون خسارت'},
+        )
+        self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('EMAIL').sent().count(), 3)
+        self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('SMS').sent().count(), 3)
+
+        # ۴. رد درخواست -> REJECTED (شامل manager_note)
+        contract2 = RentalContract.objects.create(
+            customer=self.customer,
+            car=self.car,
+            start_date=today + timedelta(days=6),
+            end_date=today + timedelta(days=8),
+            status='PENDING',
+        )
+        self.client.post(
+            reverse('rentals:manager_contract_review', args=[contract2.pk]),
+            data={'status': 'REJECTED', 'manager_note': 'نقص مدرک گواهینامه'},
+        )
+        self.assertIn('نقص مدرک گواهینامه', mail.outbox[-1].body)
+
+        # ۵. لغو توسط مشتری -> CANCELLED
+        contract3 = RentalContract.objects.create(
+            customer=self.customer,
+            car=self.car,
+            start_date=today + timedelta(days=10),
+            end_date=today + timedelta(days=12),
+            status='PENDING',
+        )
+        self.client.force_login(self.customer)
+        self.client.post(reverse('rentals:cancel_request', args=[contract3.pk]))
+        self.assertTrue(
+            NotificationLog.objects.for_user(self.customer).filter(subject__icontains='لغو').exists()
+        )
+
+    def test_ajax_check_availability_api_quote_and_conflict(self):
+        today = timezone.localdate()
+        url = reverse('rentals:check_availability')
+
+        # تاریخ‌های آزاد
+        resp_ok = self.client.get(
+            url,
+            data={
+                'car_id': self.car.pk,
+                'start_date': (today + timedelta(days=2)).isoformat(),
+                'end_date': (today + timedelta(days=5)).isoformat(),
+            },
+        )
+        self.assertEqual(resp_ok.status_code, 200)
+        data_ok = resp_ok.json()
+        self.assertTrue(data_ok['available'])
+        self.assertEqual(data_ok['days'], 3)
+        self.assertEqual(data_ok['total_price'], 15000000)
+
+        # ایجاد رزرو و تست هم‌پوشانی
+        RentalContract.objects.create(
+            customer=self.customer,
+            car=self.car,
+            start_date=today + timedelta(days=2),
+            end_date=today + timedelta(days=5),
+            status='APPROVED',
+        )
+        resp_conflict = self.client.get(
+            url,
+            data={
+                'car_id': self.car.pk,
+                'start_date': (today + timedelta(days=3)).isoformat(),
+                'end_date': (today + timedelta(days=6)).isoformat(),
+            },
+        )
+        self.assertEqual(resp_conflict.status_code, 200)
+        self.assertFalse(resp_conflict.json()['available'])
+
+        # خودرو در تعمیرگاه
+        self.car.status = 'MAINTENANCE'
+        self.car.save(update_fields=['status'])
+        resp_maint = self.client.get(
+            url,
+            data={
+                'car_id': self.car.pk,
+                'start_date': (today + timedelta(days=10)).isoformat(),
+                'end_date': (today + timedelta(days=12)).isoformat(),
+            },
+        )
+        self.assertFalse(resp_maint.json()['available'])
+
+    def test_rentals_pagination_and_permissions_403_enforcement(self):
+        today = timezone.localdate()
+        for i in range(12):
+            RentalContract.objects.create(
+                customer=self.customer,
+                car=self.car,
+                start_date=today + timedelta(days=i * 2 + 1),
+                end_date=today + timedelta(days=i * 2 + 2),
+                status='CANCELLED',
+            )
+
+        self.client.force_login(self.customer)
+        my_p1 = self.client.get(reverse('rentals:my_rentals'))
+        self.assertEqual(my_p1.status_code, 200)
+        self.assertIn('page=2', my_p1.content.decode('utf-8'))
+
+        # مشتری نباید به لیست قراردادهای مدیر دسترسی داشته باشد (۴۰۳)
+        forbid_resp = self.client.get(reverse('rentals:manager_contracts_list'))
+        self.assertEqual(forbid_resp.status_code, 403)
+
+        # مدیر بدون مجوز can_review_rental باید ۴۰۳ بگیرد
+        managers_group = Group.objects.get(name=MANAGERS_GROUP_NAME)
+        self.manager.groups.remove(managers_group)
+        self.client.force_login(self.manager)
+        self.assertEqual(self.client.get(reverse('rentals:manager_contracts_list')).status_code, 403)
+
+        # مدیر مجاز با صفحه‌بندی و حفظ فیلتر وضعیت
+        self.manager.groups.add(managers_group)
+        mgr_p1 = self.client.get(reverse('rentals:manager_contracts_list'), data={'status': 'CANCELLED'})
+        self.assertEqual(mgr_p1.status_code, 200)
+        mgr_html = mgr_p1.content.decode('utf-8')
+        self.assertIn('status=CANCELLED', mgr_html)
+        self.assertIn('page=2', mgr_html)

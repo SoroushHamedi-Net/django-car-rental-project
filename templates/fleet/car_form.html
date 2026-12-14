@@ -158,10 +158,20 @@
         }).addTo(map);
 
         var marker = L.marker([initialLat, initialLng], {draggable: true}).addTo(map);
+        marker.bindPopup('<div dir="rtl" class="small fw-bold">محل تحویل خودرو (برای تغییر جابه‌جا کنید)</div>');
 
         function updateInputs(pos) {
             latInput.value = pos.lat.toFixed(4);
             lngInput.value = pos.lng.toFixed(4);
+        }
+
+        function syncMarkerFromInputs() {
+            var newLat = parseFloat(latInput.value);
+            var newLng = parseFloat(lngInput.value);
+            if (!Number.isNaN(newLat) && !Number.isNaN(newLng) && newLat >= -90 && newLat <= 90 && newLng >= -180 && newLng <= 180) {
+                marker.setLatLng([newLat, newLng]);
+                map.panTo([newLat, newLng]);
+            }
         }
 
         map.on('click', function(e) {
@@ -169,9 +179,12 @@
             updateInputs(e.latlng);
         });
 
-        marker.on('dragend', function(e) {
+        marker.on('dragend', function() {
             updateInputs(marker.getLatLng());
         });
+
+        latInput.addEventListener('change', syncMarkerFromInputs);
+        lngInput.addEventListener('change', syncMarkerFromInputs);
     }
     document.addEventListener("DOMContentLoaded", initMapPicker);
 </script>

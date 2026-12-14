@@ -1,0 +1,30 @@
+{% extends 'base.html' %}
+
+{% block title %}صفحه یافت نشد (۴۰۴){% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-6">
+            <div class="card card-custom p-4 p-md-5 text-center">
+                <div class="trust-icon-royal mx-auto mb-3" style="width: 82px; height: 82px; border-radius: 50%;">
+                    <i class="bi bi-compass fs-1"></i>
+                </div>
+                <span class="badge bg-royal-tint border border-primary-subtle rounded-pill px-3 py-1 mx-auto mb-2 tabular-nums">خطای ۴۰۴</span>
+                <h2 class="fw-bold heading-navy mb-2">صفحه مورد نظر یافت نشد</h2>
+                <p class="text-muted mb-4" style="line-height: 1.85;">
+                    مسیر درخواستی در سامانه وجود ندارد یا ممکن است جابه‌جا شده باشد. می‌توانید به صفحه اصلی یا لیست خودروها بازگردید.
+                </p>
+                <div class="d-flex flex-wrap justify-content-center gap-2">
+                    <a href="{% url 'core:home' %}" class="btn btn-primary px-4 py-2 fw-bold">
+                        <i class="bi bi-house-door me-1"></i> صفحه اصلی
+                    </a>
+                    <a href="{% url 'fleet:car_list' %}" class="btn btn-slate px-4 py-2">
+                        <i class="bi bi-search me-1"></i> جستجو در ناوگان
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

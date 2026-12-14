@@ -1,5 +1,5 @@
 from datetime import timedelta
-from django.contrib.auth.models import AnonymousUser
+from django.contrib.auth.models import AnonymousUser, Group
 from django.contrib.messages.middleware import MessageMiddleware
 from django.contrib.sessions.middleware import SessionMiddleware
 from django.core.exceptions import ValidationError
@@ -9,7 +9,9 @@ from django.test import RequestFactory, TestCase
 from django.urls import reverse
 from django.utils import timezone
 from accounts.models import CustomUser
+from accounts.permissions import MANAGERS_GROUP_NAME
 from rentals.models import RentalContract
+from .admin import CarAdmin
 from .models import CarBrand, Car, MAX_IMAGE_SIZE_BYTES, validate_image_size
 from .forms import BrandForm, CarForm, CarStatusUpdateForm
 from .views import (
@@ -79,8 +81,8 @@ class FleetViewsAndFormsTests(TestCase):
         self.client.force_login(self.customer)
         for url in manager_urls:
             cust_resp = self.client.get(url)
-            self.assertEqual(cust_resp.status_code, 302)
-            self.assertEqual(cust_resp.url, reverse('fleet:car_list'))
+            self.assertEqual(cust_resp.status_code, 403)
+            self.assertIn('عدم دسترسی مجاز', cust_resp.content.decode('utf-8'))
 
         # بررسی دسترسی مدیر با رندر کامل تمپلیت
         manager_calls = [
@@ -458,3 +460,116 @@ class FleetPhase3ManagersSessionsCookiesLoggingTests(TestCase):
         self.assertEqual(resp_del.status_code, 302)
         self.assertFalse(Car.objects.filter(pk=self.car5.pk).exists())
         self.assertIn('Car deleted', '\n'.join(cm_del.output))
+
+
+class FleetPhase4PaginationPriceAjaxMapTests(TestCase):
+    def setUp(self):
+        self.manager = CustomUser.objects.create_user(
+            username='p4_fleet_mgr',
+            password='Password123!',
+            phone_number='09127000001',
+            role='MANAGER',
+        )
+        self.customer = CustomUser.objects.create_user(
+            username='p4_fleet_cust',
+            password='Password123!',
+            phone_number='09127000002',
+            role='CUSTOMER',
+        )
+        self.brand_benz = CarBrand.objects.create(name='مرسدس بنز', country='آلمان')
+        self.brand_peugeot = CarBrand.objects.create(name='پژو', country='فرانسه')
+
+        self.cars = []
+        for idx in range(1, 9):
+            brand = self.brand_benz if idx <= 4 else self.brand_peugeot
+            car = Car.objects.create(
+                brand=brand,
+                model_name=f'Model-{idx:02d}',
+                year=2020 + (idx % 3),
+                daily_price=idx * 1000000,
+                capacity=5,
+                status='AVAILABLE',
+                pickup_address=f'آدرس تست {idx}',
+                latitude=35.70 + idx * 0.01,
+                longitude=51.35 + idx * 0.01,
+            )
+            self.cars.append(car)
+
+    def test_car_list_pagination_and_query_param_preservation(self):
+        # ۸ خودرو با ۶ مورد در هر صفحه => ۲ صفحه
+        resp_p1 = self.client.get(reverse('fleet:car_list'), data={'sort': 'price_asc'})
+        self.assertEqual(resp_p1.status_code, 200)
+        html_p1 = resp_p1.content.decode('utf-8')
+        self.assertIn('Model-01', html_p1)
+        self.assertNotIn('Model-08', html_p1)
+        self.assertIn('page=2', html_p1)
+        self.assertIn('sort=price_asc', html_p1)
+
+        resp_p2 = self.client.get(
+            reverse('fleet:car_list'),
+            data={'sort': 'price_asc', 'page': 2},
+        )
+        self.assertEqual(resp_p2.status_code, 200)
+        html_p2 = resp_p2.content.decode('utf-8')
+        self.assertIn('Model-08', html_p2)
+        self.assertNotIn('Model-01', html_p2)
+
+    def test_price_range_filter_and_ajax_fetch_endpoint(self):
+        resp = self.client.get(
+            reverse('fleet:car_list'),
+            data={'min_price': 3000000, 'max_price': 6000000, 'sort': 'price_asc'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        self.assertEqual(resp.status_code, 200)
+        payload = resp.json()
+        self.assertEqual(payload['total_results'], 4)
+        self.assertIn('Model-03', payload['html'])
+        self.assertIn('Model-06', payload['html'])
+        self.assertNotIn('Model-02', payload['html'])
+        self.assertNotIn('Model-07', payload['html'])
+
+    def test_car_detail_renders_leaflet_coordinates_and_pickup_popup(self):
+        car = self.cars[0]
+        resp = self.client.get(reverse('fleet:car_detail', args=[car.pk]))
+        self.assertEqual(resp.status_code, 200)
+        html = resp.content.decode('utf-8')
+        self.assertIn('id="pickup-map"', html)
+        self.assertIn(f'{car.latitude:.4f}'[:5], html)
+        self.assertIn(car.pickup_address, html)
+
+    def test_car_admin_disables_status_list_editable_and_validates_maintenance_conflict(self):
+        self.assertNotIn('status', CarAdmin.list_editable)
+        self.assertEqual(CarAdmin.form, CarForm)
+
+        today = timezone.localdate()
+        car = self.cars[0]
+        RentalContract.objects.create(
+            customer=self.customer,
+            car=car,
+            start_date=today + timedelta(days=2),
+            end_date=today + timedelta(days=4),
+            status='APPROVED',
+        )
+        form = CarAdmin.form(
+            data={
+                'brand': car.brand_id,
+                'model_name': car.model_name,
+                'year': car.year,
+                'daily_price': int(car.daily_price),
+                'capacity': car.capacity,
+                'status': 'MAINTENANCE',
+                'pickup_address': car.pickup_address,
+                'latitude': car.latitude,
+                'longitude': car.longitude,
+            },
+            instance=car,
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn('status', form.errors)
+
+    def test_manager_without_add_car_permission_gets_403(self):
+        managers_group = Group.objects.get(name=MANAGERS_GROUP_NAME)
+        self.manager.groups.remove(managers_group)
+        self.client.force_login(self.manager)
+        resp = self.client.get(reverse('fleet:car_create'))
+        self.assertEqual(resp.status_code, 403)

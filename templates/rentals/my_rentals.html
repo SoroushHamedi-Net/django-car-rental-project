@@ -70,7 +70,7 @@
                             <td>
                                 <div class="d-flex align-items-center gap-2">
                                     {% if contract.car.image %}
-                                        <img src="{{ contract.car.image.url }}" class="rounded-3 object-fit-cover border" width="54" height="38" alt="{{ contract.car.model_name }}">
+                                        <img src="{{ contract.car.image.url }}" class="rounded-3 object-fit-cover border" width="54" height="38" alt="{{ contract.car.model_name }}" loading="lazy">
                                     {% endif %}
                                     <div>
                                         <strong class="heading-navy">{{ contract.car.brand.name }} {{ contract.car.model_name }}</strong>
@@ -120,6 +120,7 @@
                 </tbody>
             </table>
         </div>
+        {% include 'partials/_pagination.html' %}
     </div>
 </div>
 {% endblock %}

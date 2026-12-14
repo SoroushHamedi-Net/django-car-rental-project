@@ -181,7 +181,9 @@
                                 {% endif %}
                             </div>
 
-                            <!-- Live Frontend Price Calculator Preview -->
+                            <!-- Live Availability & Price Quote Preview (AJAX/Fetch) -->
+                            <div id="availability-status-badge" class="alert small py-2 mb-3 rounded-3 d-none" role="status"></div>
+
                             <div id="price-preview-box" class="price-calc-box p-3 mb-3 d-none">
                                 <div class="d-flex justify-content-between small mb-1">
                                     <span class="text-muted">مدت اجاره انتخابی:</span>
@@ -241,7 +243,7 @@
         <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
             {% for recent_car in recently_viewed_cars %}
                 <div class="col">
-                    {% include 'fleet/_car_card.html' with car=recent_car %}
+                    {% include 'partials/_car_card.html' with car=recent_car %}
                 </div>
             {% endfor %}
         </div>
@@ -260,8 +262,8 @@
         if (!mapEl || mapEl.dataset.mapInit) return;
         mapEl.dataset.mapInit = '1';
 
-        var lat = {{ car.latitude|default:35.6892 }};
-        var lng = {{ car.longitude|default:51.3890 }};
+        var lat = parseFloat("{{ car.latitude|default:35.6892|stringformat:'f' }}") || 35.6892;
+        var lng = parseFloat("{{ car.longitude|default:51.3890|stringformat:'f' }}") || 51.3890;
 
         var map = L.map('pickup-map').setView([lat, lng], 14);
 
@@ -271,8 +273,10 @@
 
         var marker = L.marker([lat, lng]).addTo(map);
         var popupWrap = document.createElement('div');
+        popupWrap.dir = 'rtl';
+        popupWrap.style.textAlign = 'right';
         var popupTitle = document.createElement('b');
-        popupTitle.textContent = "محل تحویل {{ car.model_name|escapejs }}";
+        popupTitle.textContent = "محل تحویل {{ car.brand.name|escapejs }} {{ car.model_name|escapejs }}";
         var popupAddr = document.createElement('span');
         popupAddr.textContent = "{{ car.pickup_address|escapejs }}";
         popupWrap.appendChild(popupTitle);
@@ -289,34 +293,79 @@
         var endInput = form.querySelector('[name="end_date"]');
         var previewBox = document.getElementById('price-preview-box');
         var hintBox = document.getElementById('price-preview-hint');
+        var statusBadge = document.getElementById('availability-status-badge');
         var daysEl = document.getElementById('calc-days');
         var totalEl = document.getElementById('calc-total');
+        var availabilityUrl = "{% url 'rentals:check_availability' %}";
+        var carId = "{{ car.pk }}";
         if (!startInput || !endInput || !previewBox) return;
+
+        var activeFetch = null;
+
+        function setStatusBadge(kind, text) {
+            if (!statusBadge) return;
+            statusBadge.classList.remove('d-none', 'alert-success', 'alert-danger', 'alert-info', 'border-success-subtle', 'border-danger-subtle');
+            if (kind === 'ok') {
+                statusBadge.classList.add('alert-success', 'border', 'border-success-subtle');
+                statusBadge.innerHTML = '<i class="bi bi-check-circle-fill text-emerald me-1"></i> ' + text;
+            } else if (kind === 'error') {
+                statusBadge.classList.add('alert-danger', 'border', 'border-danger-subtle');
+                statusBadge.innerHTML = '<i class="bi bi-exclamation-octagon-fill me-1"></i> ' + text;
+            } else {
+                statusBadge.classList.add('alert-info');
+                statusBadge.textContent = text;
+            }
+        }
 
         function updatePreview() {
             if (!startInput.value || !endInput.value) {
                 previewBox.classList.add('d-none');
+                if (statusBadge) statusBadge.classList.add('d-none');
                 if (hintBox) hintBox.classList.remove('d-none');
                 return;
             }
-            var startDate = new Date(startInput.value + 'T00:00:00');
-            var endDate = new Date(endInput.value + 'T00:00:00');
-            var diffDays = Math.round((endDate - startDate) / 86400000);
-            if (Number.isFinite(diffDays) && diffDays > 0 && dailyRate > 0) {
-                daysEl.textContent = diffDays + ' روز';
-                totalEl.textContent = Math.round(diffDays * dailyRate).toLocaleString('en-US');
-                previewBox.classList.remove('d-none');
-                if (hintBox) hintBox.classList.add('d-none');
-            } else {
-                previewBox.classList.add('d-none');
-                if (hintBox) hintBox.classList.remove('d-none');
-            }
+
+            if (activeFetch) activeFetch.abort();
+            activeFetch = new AbortController();
+
+            var params = new URLSearchParams({
+                car_id: carId,
+                start_date: startInput.value,
+                end_date: endInput.value
+            });
+
+            fetch(availabilityUrl + '?' + params.toString(), {
+                headers: {'X-Requested-With': 'XMLHttpRequest'},
+                signal: activeFetch.signal
+            })
+                .then(function (resp) { return resp.json(); })
+                .then(function (data) {
+                    if (data.days > 0 && data.total_price > 0) {
+                        daysEl.textContent = data.days + ' روز';
+                        totalEl.textContent = Math.round(data.total_price).toLocaleString('en-US');
+                        previewBox.classList.remove('d-none');
+                        if (hintBox) hintBox.classList.add('d-none');
+                    } else {
+                        previewBox.classList.add('d-none');
+                    }
+                    setStatusBadge(data.available ? 'ok' : 'error', data.message);
+                })
+                .catch(function (err) {
+                    if (err.name === 'AbortError') return;
+                    var startDate = new Date(startInput.value + 'T00:00:00');
+                    var endDate = new Date(endInput.value + 'T00:00:00');
+                    var diffDays = Math.round((endDate - startDate) / 86400000);
+                    if (Number.isFinite(diffDays) && diffDays > 0 && dailyRate > 0) {
+                        daysEl.textContent = diffDays + ' روز';
+                        totalEl.textContent = Math.round(diffDays * dailyRate).toLocaleString('en-US');
+                        previewBox.classList.remove('d-none');
+                        if (hintBox) hintBox.classList.add('d-none');
+                    }
+                });
         }
 
         startInput.addEventListener('change', updatePreview);
         endInput.addEventListener('change', updatePreview);
-        startInput.addEventListener('input', updatePreview);
-        endInput.addEventListener('input', updatePreview);
         updatePreview();
     }
 
