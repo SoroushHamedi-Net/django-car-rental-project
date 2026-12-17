@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="40" height="40" role="img" aria-label="نشان رنتینو">
+  <rect width="40" height="40" rx="10" fill="#17365D"/>
+  <path d="M7.5 25.5h25" stroke="#2563EB" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M10.5 22l3-7.3A3.2 3.2 0 0 1 16.4 13h7.2a3.2 3.2 0 0 1 2.9 1.7l3 7.3" fill="none" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M14.2 19h11.6" stroke="#93C5FD" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="13.5" cy="28.5" r="2.3" fill="#FFFFFF"/>
+  <circle cx="26.5" cy="28.5" r="2.3" fill="#FFFFFF"/>
+</svg>

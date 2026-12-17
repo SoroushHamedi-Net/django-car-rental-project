@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 56" width="220" height="56" role="img" aria-label="Rentino — رنتینو">
+  <rect x="4" y="8" width="40" height="40" rx="10" fill="#17365D"/>
+  <path d="M11.5 33.5h25" stroke="#3B82F6" stroke-width="2.4" stroke-linecap="round"/>
+  <path d="M14.5 30l3-7.3A3.2 3.2 0 0 1 20.4 21h7.2a3.2 3.2 0 0 1 2.9 1.7l3 7.3" fill="none" stroke="#FFFFFF" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M18.2 27h11.6" stroke="#93C5FD" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="17.5" cy="36.5" r="2.3" fill="#FFFFFF"/>
+  <circle cx="30.5" cy="36.5" r="2.3" fill="#FFFFFF"/>
+  <text x="56" y="29" font-family="Vazirmatn, 'Segoe UI', Arial, sans-serif" font-size="18" font-weight="800" fill="#FFFFFF" letter-spacing="0.4">RENTINO</text>
+  <text x="56" y="45" font-family="Vazirmatn, Tahoma, sans-serif" font-size="12" font-weight="600" fill="#93C5FD">رنتینو · سامانه اجاره خودرو</text>
+</svg>
