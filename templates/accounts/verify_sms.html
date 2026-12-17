@@ -8,23 +8,24 @@
         <div class="col-md-7 col-lg-5">
             <div class="card card-custom p-4 p-md-5">
                 <div class="text-center mb-4">
-                    <div class="trust-icon-royal mx-auto mb-3" style="width: 60px; height: 60px; border-radius: 16px;">
+                    <div class="trust-icon-royal mx-auto mb-3" style="width: 52px; height: 52px; border-radius: 14px;" aria-hidden="true">
                         <i class="bi bi-phone-vibrate fs-3"></i>
                     </div>
-                    <h3 class="fw-bold heading-navy mb-1">تأیید پیامکی شماره همراه</h3>
+                    <h1 class="h3 fw-bold heading-navy mb-1">تأیید اطلاعات تماس همراه</h1>
                     <p class="text-muted small mb-0">
-                        کد ۶ رقمی یک‌بارمصرف برای شماره <strong class="tabular-nums text-dark" dir="ltr">{{ user.phone_number }}</strong>
+                        کد ۶ رقمی یک‌بارمصرف (شبیه‌سازی محیط توسعه — پیامک واقعی ارسال نمی‌شود) برای شماره
+                        <strong class="tabular-nums text-dark bidi-ltr">{{ user.phone_number }}</strong>
                     </p>
                 </div>
 
                 {% if demo_otp_code %}
-                <div class="alert border border-primary-subtle bg-royal-tint rounded-3 p-3 mb-4">
-                    <div class="d-flex align-items-center justify-content-between gap-2">
+                <div class="alert border border-primary-subtle bg-royal-tint rounded-3 p-3 mb-4" role="status">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
                         <div class="small">
-                            <span class="badge bg-primary mb-1">حالت تست محلی</span>
-                            <div class="text-dark">کد OTP فعال برای آزمایش سریع:</div>
+                            <span class="badge bg-primary mb-1">حالت تست محلی (DEBUG=True)</span>
+                            <div class="text-dark">کد OTP فعال برای آزمایش:</div>
                         </div>
-                        <span class="badge bg-white text-royal border border-primary fs-5 px-3 py-2 tabular-nums" dir="ltr">
+                        <span class="badge bg-white text-royal border border-primary fs-5 px-3 py-2 tabular-nums bidi-ltr">
                             {{ demo_otp_code }}
                         </span>
                     </div>
@@ -37,22 +38,21 @@
                     <input type="hidden" name="action" value="verify">
 
                     <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ form.otp_code.label }}</label>
+                        <label for="{{ form.otp_code.id_for_label }}" class="form-label small fw-bold">{{ form.otp_code.label }}</label>
                         {{ form.otp_code }}
                         {% if form.otp_code.errors %}
                             <div class="text-danger small mt-1">{{ form.otp_code.errors.0 }}</div>
                         {% endif %}
-                        <div class="form-text small">پشتیبانی از ارقام فارسی و انگلیسی • حداکثر ۵ تلاش مجاز</div>
+                        <div class="form-text small">پشتیبانی از ارقام فارسی و انگلیسی · حداکثر ۵ تلاش مجاز</div>
                     </div>
 
-                    <button type="submit" class="btn btn-emerald w-100 py-2 fw-bold shadow-sm">
-                        <i class="bi bi-shield-check me-1"></i> بررسی و تأیید کد
+                    <button type="submit" class="btn btn-emerald w-100 py-2 fw-bold">
+                        بررسی و تأیید کد
                     </button>
                 </form>
                 {% else %}
                 <div class="alert alert-light border text-center small py-3 mb-3 rounded-3">
-                    <i class="bi bi-chat-square-dots fs-4 text-royal d-block mb-2"></i>
-                    در حال حاضر کد تأیید فعالی ندارید. برای دریافت کد ۶ رقمی روی دکمه زیر کلیک کنید.
+                    در حال حاضر کد تأیید فعالی ندارید. برای صدور کد آزمایشی ۶ رقمی روی دکمه زیر کلیک کنید.
                 </div>
                 {% endif %}
 
@@ -60,14 +60,13 @@
                     {% csrf_token %}
                     <input type="hidden" name="action" value="send">
                     <button type="submit" class="btn {% if active_token %}btn-slate btn-sm{% else %}btn-primary fw-bold{% endif %} w-100 py-2">
-                        <i class="bi bi-send me-1"></i>
-                        {% if active_token %}ارسال مجدد کد ۶ رقمی{% else %}ارسال کد تأیید ۶ رقمی{% endif %}
+                        {% if active_token %}صدور مجدد کد ۶ رقمی{% else %}صدور کد تأیید ۶ رقمی{% endif %}
                     </button>
                 </form>
 
                 <div class="text-center mt-4 pt-3 border-top">
-                    <a href="{% url 'accounts:profile' %}" class="small text-muted text-decoration-none">
-                        <i class="bi bi-arrow-right me-1"></i> بازگشت به پروفایل کاربری
+                    <a href="{% url 'accounts:profile' %}" class="small text-royal text-decoration-underline">
+                        بازگشت به پروفایل کاربری
                     </a>
                 </div>
             </div>

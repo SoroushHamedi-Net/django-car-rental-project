@@ -1,112 +1,90 @@
 {% extends 'base.html' %}
+{% load format_extras %}
 
 {% block title %}داشبورد مشتری{% endblock %}
 
 {% block content %}
 <div class="container py-4">
     <!-- Header -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-3 border-bottom gap-3">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 pb-2 border-bottom gap-2">
         <div>
-            <h2 class="fw-bold mb-1 heading-navy">
-                <i class="bi bi-speedometer2 text-royal me-1"></i> داشبورد کاربری {{ user.get_full_name|default:user.username }}
-            </h2>
-            <p class="text-muted mb-0">خلاصه قراردادها، وضعیت احراز هویت ایمیل و موبایل، و اعلان‌های اخیر شما</p>
+            <h1 class="page-title">داشبورد کاربری {{ user.get_full_name|default:user.username }}</h1>
+            <p class="text-muted small mb-0">خلاصه قراردادها، وضعیت تأیید اطلاعات تماس (اختیاری) و گزارش اعلان‌ها</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a href="{% url 'fleet:car_list' %}" class="btn btn-primary fw-bold shadow-sm">
-                <i class="bi bi-plus-circle me-1"></i> رزرو خودرو جدید
-            </a>
-            <a href="{% url 'accounts:profile' %}" class="btn btn-slate">
-                <i class="bi bi-person-gear me-1"></i> ویرایش پروفایل
-            </a>
+            <a href="{% url 'fleet:car_list' %}" class="btn btn-primary btn-sm px-3 py-2 fw-bold">رزرو خودرو جدید</a>
+            <a href="{% url 'accounts:profile' %}" class="btn btn-slate btn-sm px-3 py-2">ویرایش پروفایل</a>
         </div>
     </div>
 
     <!-- Customer KPIs -->
-    <div class="row g-3 mb-4">
+    <div class="row g-2 g-md-3 mb-4">
         <div class="col-md-3 col-6">
             <div class="card card-custom p-3 kpi-card-royal h-100">
                 <span class="text-muted small">کل قراردادهای من</span>
-                <h3 class="fw-bold mb-0 text-royal tabular-nums mt-1">{{ stats.total }}</h3>
+                <div class="h3 fw-bold mb-0 text-royal tabular-nums mt-1">{{ stats.total|fa_digits }}</div>
             </div>
         </div>
         <div class="col-md-3 col-6">
             <div class="card card-custom p-3 kpi-card-emerald h-100">
-                <span class="text-muted small">قراردادهای فعال / تأییدشده</span>
-                <h3 class="fw-bold mb-0 text-emerald tabular-nums mt-1">{{ stats.approved }}</h3>
+                <span class="text-muted small">تأیید شده / فعال</span>
+                <div class="h3 fw-bold mb-0 text-emerald tabular-nums mt-1">{{ stats.approved|fa_digits }}</div>
             </div>
         </div>
         <div class="col-md-3 col-6">
             <div class="card card-custom p-3 kpi-card-amber h-100">
-                <span class="text-muted small">در انتظار بررسی مدیر</span>
-                <h3 class="fw-bold mb-0 tabular-nums mt-1" style="color: #92400E;">{{ stats.pending }}</h3>
+                <span class="text-muted small">در انتظار معتبر</span>
+                <div class="h3 fw-bold mb-0 tabular-nums mt-1" style="color: #78350F;">{{ stats.pending|fa_digits }}</div>
             </div>
         </div>
         <div class="col-md-3 col-6">
             <div class="card card-custom p-3 kpi-card-slate h-100">
-                <span class="text-muted small">مجموع هزینه تأییدشده</span>
-                <h4 class="fw-bold mb-0 heading-navy tabular-nums mt-1">
-                    <span class="price-num">{{ stats.total_spending }}</span>
+                <span class="text-muted small">ارزش قراردادهای تأییدشده و پایان‌یافته</span>
+                <div class="h5 fw-bold mb-0 heading-navy tabular-nums mt-1 wrap-anywhere">
+                    {{ stats.total_contract_value|toman }}
                     <span class="small fw-normal text-muted">تومان</span>
-                </h4>
+                </div>
+                <small class="text-muted">شامل تعهدات آینده؛ بدون پرداخت آنلاین</small>
             </div>
         </div>
     </div>
 
-    <!-- Email & SMS Verification Panel -->
-    <div class="card card-custom p-4 mb-4">
+    <!-- Contact Verification Panel (Optional) -->
+    <div class="card card-custom p-3 mb-4">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
             <div>
-                <h5 class="fw-bold heading-navy mb-1">
-                    <i class="bi bi-shield-check text-emerald me-1"></i> وضعیت اعتبارسنجی حساب کاربری
-                </h5>
-                <p class="text-muted small mb-0">برای دریافت به‌موقع تأییدیه‌های قرارداد از طریق ایمیل و پیامک، هر دو کانال را تأیید کنید.</p>
+                <h2 class="h6 fw-bold heading-navy mb-1">وضعیت تأیید اطلاعات تماس (اختیاری)</h2>
+                <p class="text-muted small mb-0">تأیید ایمیل و شماره همراه شرط ثبت رزرو نیست؛ پیامک در محیط توسعه شبیه‌سازی می‌شود.</p>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
                 {% if user.is_email_verified %}
-                    <span class="badge bg-emerald-tint border border-success-subtle px-3 py-2 rounded-pill">
-                        <i class="bi bi-envelope-check-fill me-1"></i> ایمیل تأیید شده
-                    </span>
+                    <span class="badge bg-emerald-tint border border-success-subtle px-3 py-2 rounded-pill">ایمیل تأیید شده</span>
                 {% else %}
-                    <span class="badge badge-contract-pending px-3 py-2 rounded-pill">
-                        <i class="bi bi-envelope-exclamation me-1"></i> ایمیل در انتظار تأیید
-                    </span>
+                    <span class="badge badge-contract-pending px-3 py-2 rounded-pill">ایمیل در انتظار تأیید</span>
                     <form method="post" action="{% url 'accounts:resend_email_verification' %}" class="m-0">
                         {% csrf_token %}
                         <input type="hidden" name="next" value="{% url 'accounts:customer_dashboard' %}">
-                        <button type="submit" class="btn btn-outline-primary btn-sm">
-                            ارسال لینک تأیید ایمیل
-                        </button>
+                        <button type="submit" class="btn btn-outline-primary btn-sm">ارسال لینک تأیید ایمیل</button>
                     </form>
                 {% endif %}
 
                 {% if user.is_phone_verified %}
-                    <span class="badge bg-emerald-tint border border-success-subtle px-3 py-2 rounded-pill">
-                        <i class="bi bi-phone-fill me-1"></i> موبایل تأیید شده
-                    </span>
+                    <span class="badge bg-emerald-tint border border-success-subtle px-3 py-2 rounded-pill">موبایل تأیید شده</span>
                 {% else %}
-                    <span class="badge badge-contract-pending px-3 py-2 rounded-pill">
-                        <i class="bi bi-phone me-1"></i> موبایل در انتظار تأیید
-                    </span>
-                    <a href="{% url 'accounts:verify_sms' %}" class="btn btn-emerald btn-sm">
-                        تأیید پیامکی (OTP)
-                    </a>
+                    <span class="badge badge-contract-pending px-3 py-2 rounded-pill">موبایل در انتظار تأیید</span>
+                    <a href="{% url 'accounts:verify_sms' %}" class="btn btn-emerald btn-sm">تأیید شماره (OTP)</a>
                 {% endif %}
             </div>
         </div>
     </div>
 
-    <div class="row g-4">
+    <div class="row g-3">
         <!-- Recent & Active Bookings -->
         <div class="col-lg-8">
-            <div class="card card-custom p-4 h-100">
+            <div class="card card-custom p-3 h-100">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-bold mb-0 heading-navy">
-                        <i class="bi bi-card-checklist text-royal me-1"></i> رزروها و قراردادهای اخیر
-                    </h5>
-                    <a href="{% url 'rentals:my_rentals' %}" class="small text-royal fw-bold text-decoration-none">
-                        مشاهده همه <i class="bi bi-chevron-left"></i>
-                    </a>
+                    <h2 class="h5 fw-bold mb-0 heading-navy">رزروها و قراردادهای اخیر</h2>
+                    <a href="{% url 'rentals:my_rentals' %}" class="small text-royal fw-bold text-decoration-underline">مشاهده همه</a>
                 </div>
                 <div class="table-responsive">
                     <table class="table table-enterprise align-middle small mb-0">
@@ -123,33 +101,34 @@
                         <tbody>
                             {% for contract in recent_contracts %}
                             <tr>
-                                <td class="fw-bold tabular-nums">{{ contract.contract_code }}</td>
+                                <td class="fw-bold tabular-nums bidi-ltr">{{ contract.contract_code }}</td>
                                 <td>
-                                    <a href="{% url 'fleet:car_detail' contract.car.pk %}" class="text-decoration-none fw-semibold heading-navy">
-                                        {{ contract.car.brand.name }} {{ contract.car.model_name }}
+                                    <a href="{% url 'fleet:car_detail' contract.car.pk %}" class="text-decoration-underline fw-semibold text-royal">
+                                        {{ contract.car.brand.name }} {{ contract.car.model_name }} (<span class="bidi-ltr">#{{ contract.car.pk }}</span>)
                                     </a>
                                 </td>
-                                <td class="tabular-nums">{{ contract.start_date }} تا {{ contract.end_date }}</td>
-                                <td class="fw-bold text-royal tabular-nums"><span class="price-num">{{ contract.total_price }}</span> تومان</td>
+                                <td class="tabular-nums small">
+                                    <div><span class="text-muted">شروع:</span> <span class="bidi-ltr">{{ contract.start_date|jalali }}</span></div>
+                                    <div><span class="text-muted">پایان:</span> <span class="bidi-ltr">{{ contract.end_date|jalali }}</span></div>
+                                </td>
+                                <td class="fw-bold text-royal tabular-nums text-nowrap">{{ contract.total_price|toman }} تومان</td>
                                 <td>
-                                    {% include 'partials/_status_badge.html' with kind='contract' status=contract.status label=contract.get_status_display %}
+                                    {% include 'partials/_status_badge.html' with kind='contract' status=contract.status label=contract.get_status_display is_expired=contract.is_expired_pending %}
                                 </td>
                                 <td class="text-center">
                                     {% if contract.can_cancel %}
-                                        <form method="post" action="{% url 'rentals:cancel_request' contract.pk %}" class="m-0" onsubmit="return confirm('آیا از لغو این قرارداد اطمینان دارید؟');">
+                                        <form method="post" action="{% url 'rentals:cancel_request' contract.pk %}" class="m-0" onsubmit="return confirm('آیا از لغو قرارداد {{ contract.contract_code|escapejs }} اطمینان دارید؟');">
                                             {% csrf_token %}
                                             <button type="submit" class="btn btn-soft-danger btn-sm">لغو</button>
                                         </form>
                                     {% else %}
-                                        <a href="{% url 'fleet:car_detail' contract.car.pk %}" class="btn btn-slate btn-sm">مشاهده خودرو</a>
+                                        <a href="{% url 'fleet:car_detail' contract.car.pk %}" class="btn btn-slate btn-sm">خودرو</a>
                                     {% endif %}
                                 </td>
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="6" class="text-center py-4 text-muted">
-                                    هنوز قراردادی ثبت نکرده‌اید. از صفحه ناوگان اولین خودرو را رزرو کنید!
-                                </td>
+                                <td colspan="6" class="text-center py-4 text-muted">هنوز قراردادی ثبت نکرده‌اید.</td>
                             </tr>
                             {% endfor %}
                         </tbody>
@@ -158,28 +137,27 @@
             </div>
         </div>
 
-        <!-- Recent Notifications -->
+        <!-- Recent Notifications (Masked — Never Contains Raw OTP) -->
         <div class="col-lg-4">
-            <div class="card card-custom p-4 h-100">
-                <h5 class="fw-bold mb-3 heading-navy">
-                    <i class="bi bi-bell-fill text-royal me-1"></i> اعلان‌های ایمیل و پیامک
-                </h5>
+            <div class="card card-custom p-3 h-100">
+                <h2 class="h5 fw-bold mb-3 heading-navy">گزارش اعلان‌های اخیر</h2>
                 <div class="d-flex flex-column gap-2">
                     {% for notif in recent_notifications %}
-                    <div class="p-3 rounded-3 bg-light border small">
-                        <div class="d-flex justify-content-between align-items-center mb-1">
+                    <div class="p-2 px-3 rounded-3 bg-light small">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
                             <span class="badge {% if notif.channel == 'EMAIL' %}bg-royal-tint{% else %}bg-emerald-tint{% endif %} rounded-pill">
                                 {{ notif.get_channel_display }}
                             </span>
-                            <span class="text-muted tabular-nums" style="font-size: 0.72rem;">{{ notif.created_at|date:"Y/m/d H:i" }}</span>
+                            <span class="text-muted tabular-nums bidi-ltr" style="font-size: 0.72rem;">{{ notif.created_at|jalali_dt }}</span>
                         </div>
                         <div class="fw-bold text-dark mb-1">{{ notif.subject|default:"اعلان سامانه" }}</div>
-                        <div class="text-secondary" style="line-height: 1.6;">{{ notif.message|truncatechars:110 }}</div>
+                        <div class="text-body wrap-anywhere mb-1" style="line-height: 1.55;">{{ notif.message|truncatechars:140 }}</div>
+                        <div class="small {% if notif.status == 'SENT' %}text-emerald{% elif notif.status == 'FAILED' %}text-danger{% else %}text-muted{% endif %}">
+                            وضعیت: {{ notif.get_status_display }}
+                        </div>
                     </div>
                     {% empty %}
-                    <div class="text-center py-4 text-muted small">
-                        هنوز اعلانی برای شما ثبت نشده است.
-                    </div>
+                    <div class="text-center py-3 text-muted small">هنوز اعلانی ثبت نشده است.</div>
                     {% endfor %}
                 </div>
             </div>
@@ -187,11 +165,9 @@
     </div>
 
     {% if recently_viewed_cars %}
-    <section class="mt-5 pt-4 border-top">
-        <h4 class="fw-bold mb-3 heading-navy">
-            <i class="bi bi-clock-history text-royal me-1"></i> خودروهای اخیراً مشاهده‌شده
-        </h4>
-        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
+    <section class="mt-4 pt-3 border-top">
+        <h2 class="h5 fw-bold mb-3 heading-navy">خودروهای اخیراً مشاهده‌شده</h2>
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-3">
             {% for car in recently_viewed_cars %}
                 <div class="col">
                     {% include 'partials/_car_card.html' %}

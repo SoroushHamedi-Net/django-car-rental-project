@@ -1,58 +1,75 @@
-<div class="card card-custom card-hover overflow-hidden">
+{% load format_extras %}
+<article class="card card-custom card-hover overflow-hidden">
     <div class="row g-0 align-items-stretch">
         <div class="col-md-4">
-            <div class="car-list-media h-100">
-                {% if car.image %}
-                    <img src="{{ car.image.url }}" alt="{{ car.brand.name }} {{ car.model_name }}" loading="lazy">
+            <div class="car-list-media h-100 {% if not car.display_image_url %}car-media-placeholder{% endif %}">
+                {% if car.display_image_url %}
+                    <img src="{{ car.display_image_url }}" alt="{{ car.brand.name }} {{ car.model_name }}" loading="lazy">
                 {% else %}
-                    <div class="w-100 h-100 d-flex align-items-center justify-content-center text-muted" style="min-height: 190px;">
-                        <i class="bi bi-car-front fs-1 opacity-50"></i>
+                    <div class="d-flex align-items-center gap-2 text-muted small">
+                        <span class="trust-icon-royal" style="width: 34px; height: 34px;" aria-hidden="true">
+                            <i class="bi bi-car-front fs-5"></i>
+                        </span>
+                        <span class="car-placeholder-sub">بدون تصویر ثبت‌شده</span>
                     </div>
                 {% endif %}
-                <span class="badge position-absolute top-0 end-0 m-3 px-3 py-2 rounded-pill fw-bold shadow-sm badge-status-{{ car.status|lower }}">
-                    {{ car.get_status_display }}
+                <span class="badge position-absolute top-0 end-0 m-2 px-2 py-1 rounded-pill fw-bold badge-status-{{ car.effective_status|lower }}">
+                    {{ car.effective_status_display }}
                 </span>
-                <span class="year-pill position-absolute top-0 start-0 m-3 tabular-nums">
-                    {{ car.year }}
+                <span class="year-pill position-absolute top-0 start-0 m-2 tabular-nums">
+                    {{ car.year|fa_digits }}
                 </span>
             </div>
         </div>
         <div class="col-md-8">
-            <div class="card-body p-4 d-flex flex-column h-100 justify-content-between">
+            <div class="card-body p-3 d-flex flex-column h-100 justify-content-between">
                 <div>
                     <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-                        <div>
-                            <span class="text-muted small fw-semibold d-block">{{ car.brand.name }}</span>
-                            <h5 class="fw-bold mb-0 heading-navy">{{ car.brand.name }} {{ car.model_name }}</h5>
+                        <div class="min-w-0">
+                            <span class="text-muted small d-block">{{ car.brand.name }}</span>
+                            <h3 class="h5 fw-bold mb-0 heading-navy wrap-anywhere">{{ car.model_name }}</h3>
                         </div>
                         <div class="text-start">
-                            <span class="fw-bold text-royal fs-5 price-num">{{ car.daily_price }}</span>
+                            <span class="fw-bold text-royal fs-5 tabular-nums price-num" data-raw-price="{{ car.daily_price }}">{{ car.daily_price|toman }}</span>
                             <span class="text-muted small">تومان / روز</span>
                         </div>
                     </div>
 
-                    <div class="d-flex flex-wrap align-items-center gap-3 py-2 my-2 border-top border-bottom small text-muted">
+                    <div class="d-flex flex-wrap align-items-center gap-3 py-2 my-1 border-top small text-muted">
                         <span class="d-inline-flex align-items-center gap-1">
-                            <i class="bi bi-people-fill text-royal"></i>
-                            <strong class="text-dark tabular-nums">{{ car.capacity }}</strong> نفر
+                            <i class="bi bi-people-fill text-royal" aria-hidden="true"></i>
+                            <strong class="text-dark tabular-nums">{{ car.capacity|fa_digits }}</strong> نفر
                         </span>
-                        <span class="d-inline-flex align-items-center gap-1">
-                            <i class="bi bi-geo-alt-fill text-emerald"></i>
-                            <span>{{ car.pickup_address }}</span>
-                        </span>
+                        {% if car.pickup_address %}
+                            <span class="d-inline-flex align-items-center gap-1 wrap-anywhere">
+                                <i class="bi bi-geo-alt-fill text-emerald flex-shrink-0" aria-hidden="true"></i>
+                                <span>{{ car.pickup_address }}</span>
+                            </span>
+                        {% else %}
+                            <span>محل تحویل ثبت نشده</span>
+                        {% endif %}
                     </div>
 
-                    <div class="car-feature-pills d-flex flex-wrap gap-1 mb-3" data-features="{{ car.features|default:'بیمه کامل بدنه، کارشناسی فنی، تحویل تمیز'|escape }}">
-                        <span class="feature-pill">{{ car.features|truncatewords:8|default:"بیمه کامل بدنه" }}</span>
-                    </div>
+                    {% with items=car.features|split_features:3 all_items=car.features|split_features:0 %}
+                        {% if items %}
+                            <div class="d-flex flex-wrap gap-1 mb-2">
+                                {% for item in items %}
+                                    <span class="feature-pill">{{ item }}</span>
+                                {% endfor %}
+                                {% if all_items|length > 3 %}
+                                    <span class="feature-pill text-muted">+{{ all_items|length|add:"-3"|fa_digits }} مورد دیگر</span>
+                                {% endif %}
+                            </div>
+                        {% endif %}
+                    {% endwith %}
                 </div>
 
-                <div class="d-flex justify-content-end pt-2">
-                    <a href="{% url 'fleet:car_detail' car.pk %}" class="btn btn-primary btn-sm px-4 py-2 fw-bold text-nowrap">
-                        مشاهده و رزرو <i class="bi bi-chevron-left me-1"></i>
+                <div class="d-flex justify-content-end pt-2 border-top mt-2">
+                    <a href="{% url 'fleet:car_detail' car.pk %}" class="btn btn-primary btn-sm px-4 py-1 fw-bold text-nowrap">
+                        مشاهده و رزرو
                     </a>
                 </div>
             </div>
         </div>
     </div>
-</div>
+</article>

@@ -1,17 +1,17 @@
 {% extends 'base.html' %}
+{% load static format_extras %}
 
 {% block title %}{{ car.brand.name }} {{ car.model_name }}{% endblock %}
 
 {% block extra_css %}
-<!-- Leaflet CSS for Map (Non-blocking with fallback) -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" media="print" onload="this.media='all';" onerror="_loadFallbackCss(this,'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css')" />
-<noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" /></noscript>
+<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.min.css' %}" />
 <style>
     #pickup-map {
-        height: 290px;
+        height: 270px;
         width: 100%;
-        border-radius: 12px;
+        border-radius: 10px;
         z-index: 1;
+        background-color: #F1F5F9;
     }
 </style>
 {% endblock %}
@@ -23,150 +23,169 @@
         <ol class="breadcrumb small">
             <li class="breadcrumb-item"><a href="{% url 'core:home' %}">صفحه اصلی</a></li>
             <li class="breadcrumb-item"><a href="{% url 'fleet:car_list' %}">ناوگان خودروها</a></li>
-            <li class="breadcrumb-item active text-muted">{{ car.brand.name }} {{ car.model_name }}</li>
+            <li class="breadcrumb-item active text-muted" aria-current="page">{{ car.brand.name }} {{ car.model_name }}</li>
         </ol>
     </nav>
 
-    <div class="row g-4">
-        <!-- Main Car Showcase (Right Column in RTL: 8 Cols) -->
-        <div class="col-lg-8">
-            <div class="card card-custom overflow-hidden mb-4">
-                <div class="car-detail-media">
-                    {% if car.image %}
-                        <img src="{{ car.image.url }}" alt="{{ car.brand.name }} {{ car.model_name }}">
+    <div class="car-detail-layout">
+        <!-- 1. Car Hero Card (Image, Identity & Price) -->
+        <div class="car-detail-hero">
+            <div class="card card-custom overflow-hidden">
+                <div class="car-detail-media {% if not car.display_image_url %}car-media-placeholder{% endif %}">
+                    {% if car.display_image_url %}
+                        <img src="{{ car.display_image_url }}" alt="{{ car.brand.name }} {{ car.model_name }}">
                     {% else %}
-                        <div class="w-100 h-100 d-flex align-items-center justify-content-center text-muted">
-                            <i class="bi bi-car-front fs-1 opacity-50"></i>
+                        <div class="d-flex align-items-center gap-3 text-muted">
+                            <span class="trust-icon-royal" style="width: 46px; height: 46px;" aria-hidden="true">
+                                <i class="bi bi-car-front fs-3"></i>
+                            </span>
+                            <div class="small">تصویری برای این خودرو بارگذاری نشده است.</div>
                         </div>
                     {% endif %}
-                    <span class="badge position-absolute top-0 end-0 m-3 px-3 py-2 rounded-pill fw-bold shadow-sm badge-status-{{ car.status|lower }} fs-6">
-                        {{ car.get_status_display }}
+                    <span class="badge position-absolute top-0 end-0 m-3 px-3 py-2 rounded-pill fw-bold badge-status-{{ car.effective_status|lower }}">
+                        {{ car.effective_status_display }}
                     </span>
                     <span class="year-pill position-absolute top-0 start-0 m-3 tabular-nums">
-                        مدل {{ car.year }}
+                        مدل {{ car.year|fa_digits }}
                     </span>
                 </div>
+                {% if car.demo_image and not car.image %}
+                    <div class="px-3 pt-2 text-muted" style="font-size: 0.78rem;">
+                        تصاویر خودروها صرفاً جهت نمایش نمونه هستند و ممکن است از نظر رنگ، تیپ یا جزئیات ظاهری با خودروی ثبت‌شده تفاوت داشته باشند.
+                    </div>
+                {% endif %}
 
-                <div class="card-body p-4 p-md-5">
-                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-3">
-                        <div>
-                            <span class="badge bg-royal-tint rounded-pill px-3 py-1 mb-2">{{ car.brand.name }}</span>
-                            <h2 class="fw-bold mb-1 heading-navy">{{ car.brand.name }} {{ car.model_name }}</h2>
-                            <span class="text-muted small">برند سازنده: {{ car.brand.name }} | سال تولید: <span class="tabular-nums">{{ car.year }}</span></span>
+                <div class="card-body p-3 p-md-4">
+                    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+                        <div class="min-w-0">
+                            <span class="badge bg-royal-tint rounded-pill px-2 py-1 mb-1">{{ car.brand.name }}</span>
+                            <h1 class="page-title wrap-anywhere">{{ car.model_name }}</h1>
+                            <div class="text-muted small">
+                                شناسه ناوگان: <span class="bidi-ltr tabular-nums">#{{ car.pk }}</span> · سال ساخت: <span class="tabular-nums">{{ car.year|fa_digits }}</span> · ظرفیت: <span class="tabular-nums">{{ car.capacity|fa_digits }} نفر</span>
+                            </div>
                         </div>
-                        <div class="text-start bg-light px-3 py-2 rounded-3 border">
-                            <span class="text-muted small d-block">نرخ اجاره ۲۴ ساعته:</span>
-                            <span class="fw-bold text-royal fs-3 price-num">{{ car.daily_price }}</span>
+                        <div class="text-start">
+                            <span class="text-muted small d-block">نرخ روزانه</span>
+                            <span class="fw-bold text-royal fs-3 tabular-nums price-num" data-raw-price="{{ car.daily_price }}">{{ car.daily_price|toman }}</span>
                             <span class="text-muted small">تومان</span>
                         </div>
                     </div>
-
-                    <!-- Emerald Trust Banner -->
-                    <div class="trust-banner-emerald p-3 d-flex align-items-center gap-3 mb-4">
-                        <i class="bi bi-shield-check fs-4 text-emerald flex-shrink-0"></i>
-                        <div class="small">
-                            <strong class="d-block">امکان لغو رایگان پیش از تاریخ شروع قرارداد</strong>
-                            <span class="opacity-75">تا پیش از روز تحویل خودرو می‌توانید درخواست خود را بدون جریمه از بخش رزروها لغو کنید.</span>
-                        </div>
-                    </div>
-
-                    <!-- Technical Specifications Grid -->
-                    <h5 class="fw-bold mb-3 d-flex align-items-center gap-2 heading-navy">
-                        <i class="bi bi-speedometer2 text-royal"></i> مشخصات و ویژگی‌های فنی
-                    </h5>
-                    <div class="row g-3 mb-4 text-center">
-                        <div class="col-sm-3 col-6">
-                            <div class="p-3 border rounded-3 bg-light h-100">
-                                <i class="bi bi-people-fill text-royal fs-3 mb-1 d-block"></i>
-                                <span class="text-muted small d-block">ظرفیت سرنشین</span>
-                                <strong class="fs-6 tabular-nums">{{ car.capacity }} نفر</strong>
-                            </div>
-                        </div>
-                        <div class="col-sm-3 col-6">
-                            <div class="p-3 border rounded-3 bg-light h-100">
-                                <i class="bi bi-calendar3 text-emerald fs-3 mb-1 d-block"></i>
-                                <span class="text-muted small d-block">سال ساخت</span>
-                                <strong class="fs-6 tabular-nums">{{ car.year }}</strong>
-                            </div>
-                        </div>
-                        <div class="col-sm-3 col-6">
-                            <div class="p-3 border rounded-3 bg-light h-100">
-                                <i class="bi bi-shield-check text-emerald fs-3 mb-1 d-block"></i>
-                                <span class="text-muted small d-block">وضعیت بیمه</span>
-                                <strong class="fs-6">بیمه کامل بدنه</strong>
-                            </div>
-                        </div>
-                        <div class="col-sm-3 col-6">
-                            <div class="p-3 border rounded-3 bg-light h-100">
-                                <i class="bi bi-check-circle-fill text-royal fs-3 mb-1 d-block"></i>
-                                <span class="text-muted small d-block">سلامت فنی</span>
-                                <strong class="fs-6">تأیید کارشناس</strong>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Features & Options -->
-                    <h5 class="fw-bold mb-2 d-flex align-items-center gap-2 heading-navy">
-                        <i class="bi bi-stars text-royal"></i> امکانات و آپشن‌های رفاهی
-                    </h5>
-                    <div class="p-3 rounded-3 bg-light border mb-4">
-                        <p class="text-secondary mb-0" style="line-height: 1.85;">
-                            {{ car.features|linebreaksbr|default:"تمامی خودروها قبل از تحویل به صورت کامل کارواش و ضدعفونی شده و دارای بیمه شخص ثالث و بدنه با سقف تعهدات بالا می‌باشند." }}
-                        </p>
-                    </div>
-
-                    <!-- Pickup Location & Map -->
-                    <h5 class="fw-bold mb-2 d-flex align-items-center gap-2 heading-navy">
-                        <i class="bi bi-geo-alt-fill text-emerald"></i> موقعیت و آدرس محل تحویل خودرو
-                    </h5>
-                    <div class="p-3 rounded-3 bg-light border mb-3 d-flex align-items-center gap-2">
-                        <i class="bi bi-pin-map-fill text-royal fs-5"></i>
-                        <span class="fw-medium">{{ car.pickup_address }}</span>
-                    </div>
-                    <div id="pickup-map" class="shadow-sm border mb-2"></div>
-                    <small class="text-muted tabular-nums">مختصات جغرافیایی: ({{ car.latitude }}, {{ car.longitude }})</small>
                 </div>
             </div>
         </div>
 
-        <!-- Sticky Booking Box (Left Column in RTL: 4 Cols) -->
-        <div class="col-lg-4">
-            <div class="card card-custom p-4 sticky-panel">
-                <h4 class="fw-bold mb-3 d-flex align-items-center gap-2 heading-navy">
-                    <i class="bi bi-calendar-check text-royal"></i> رزرو آنلاین خودرو
-                </h4>
+        <!-- 2. Booking Box (Immediately visible after Hero on mobile; sticky sidebar on desktop) -->
+        <div class="car-detail-booking">
+            <div class="card card-custom p-3 p-md-4">
+                <h2 class="h5 fw-bold mb-3 d-flex align-items-center gap-2 heading-navy">
+                    <i class="bi bi-calendar-check text-royal" aria-hidden="true"></i> ثبت درخواست اجاره
+                </h2>
 
-                <div class="p-3 bg-light rounded-3 border mb-3">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <span class="text-muted small">نرخ پایه روزانه:</span>
-                        <span class="fw-bold text-royal fs-5"><span class="price-num">{{ car.daily_price }}</span> <span class="small fw-normal text-muted">تومان</span></span>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center">
-                        <span class="text-muted small">وضعیت ناوگان:</span>
-                        <span class="badge rounded-pill badge-status-{{ car.status|lower }}">{{ car.get_status_display }}</span>
-                    </div>
+                <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom small">
+                    <span class="text-muted">نرخ روزانه:</span>
+                    <span class="fw-bold text-royal tabular-nums">{{ car.daily_price|toman }} تومان</span>
+                </div>
+                <div class="d-flex justify-content-between align-items-center pb-3 mb-3 border-bottom small">
+                    <span class="text-muted">وضعیت امروز:</span>
+                    {% include 'partials/_status_badge.html' with kind='car' status=car.effective_status label=car.effective_status_display %}
                 </div>
 
-                {% if car.status != 'MAINTENANCE' %}
-                    {% if car.status == 'RENTED' %}
+                {% if car.status == 'MAINTENANCE' %}
+                    <div class="alert alert-warning text-center small mb-0 rounded-3">
+                        <i class="bi bi-tools fs-4 d-block mb-1" aria-hidden="true"></i>
+                        این خودرو در حال حاضر در تعمیرگاه است و امکان ثبت درخواست جدید وجود ندارد.
+                    </div>
+                {% elif is_manual_rented %}
+                    <div class="alert alert-warning small mb-0 rounded-3">
+                        <i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>
+                        این خودرو به‌صورت دستی در وضعیت «اجاره شده» بدون تاریخ پایان مشخص قرار دارد و تا آزادسازی توسط مدیر قابل رزرو نیست.
+                    </div>
+                {% else %}
+                    {% if car.has_overdue_return %}
                         <div class="alert alert-warning small py-2 rounded-3 mb-3">
-                            <i class="bi bi-calendar-event me-1"></i> این خودرو در حال حاضر در اجاره است، اما می‌توانید برای تاریخ‌های آزاد آینده درخواست رزرو ثبت کنید.
+                            بازگشت واقعی قرارداد قبلی این خودرو هنوز ثبت نشده است؛ ثبت درخواست با تاریخ شروع امروز امکان‌پذیر نیست، اما تاریخ‌های آینده قابل بررسی و ثبت هستند.
+                        </div>
+                    {% elif car.effective_status == 'RENTED' %}
+                        <div class="alert alert-info small py-2 rounded-3 mb-3">
+                            این خودرو در حال حاضر در اجاره است، اما می‌توانید برای تاریخ‌های آزاد پس از پایان قرارداد جاری درخواست ثبت کنید.
                         </div>
                     {% endif %}
+
                     {% if user.is_authenticated %}
-                        <form method="post" action="{% url 'rentals:create_request' car.pk %}" id="booking-form" data-daily-rate="{{ car.daily_price }}">
+                        <form method="post" action="{% url 'rentals:create_request' car.pk %}" id="booking-form" data-daily-rate="{{ car.daily_price }}" novalidate>
                             {% csrf_token %}
+                            {{ rental_form.expected_daily_rate }}
+                            {{ rental_form.submission_token }}
+                            {{ rental_form.quote_token }}
 
                             {% if rental_form.non_field_errors %}
-                                <div class="alert alert-danger small py-2 rounded-3">
+                                <div class="alert alert-danger small py-2 rounded-3" role="alert">
                                     {% for error in rental_form.non_field_errors %}
                                         <div>{{ error }}</div>
                                     {% endfor %}
                                 </div>
                             {% endif %}
 
+                            {% if price_change_info %}
+                                <input type="hidden" name="price_change_pending" value="1">
+                                <input type="hidden" name="previous_expected_rate" value="{{ price_change_info.expected_rate|default:'' }}">
+                                <input type="hidden" name="qflow" value="{{ current_qflow }}">
+                                <div class="alert alert-warning small rounded-3 mb-3 border border-warning" id="price-change-confirm-box" role="alert"
+                                     data-quote-start="{{ price_change_info.start_date|default:'' }}"
+                                     data-quote-end="{{ price_change_info.end_date|default:'' }}">
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 pb-1 border-bottom border-warning-subtle">
+                                        <div class="fw-bold">
+                                            <i class="bi bi-currency-exchange me-1" aria-hidden="true"></i>
+                                            {% if price_change_info.reason == 'price_changed' %}
+                                                تغییر نرخ پیش از ثبت نهایی
+                                            {% elif price_change_info.reason == 'dates_changed' %}
+                                                تغییر بازه زمانی — نیاز به تأیید پیش‌فاکتور جدید
+                                            {% else %}
+                                                بررسی و تأیید پیش‌فاکتور اجاره
+                                            {% endif %}
+                                        </div>
+                                        {% if current_qflow %}
+                                            <button type="submit" formaction="{% url 'rentals:abandon_quote' car.pk %}" formnovalidate class="btn btn-link btn-sm p-0 text-decoration-none text-muted small text-nowrap flex-shrink-0">
+                                                لغو این پیش‌فاکتور
+                                            </button>
+                                        {% endif %}
+                                    </div>
+                                    {% if price_change_info.expected_rate and price_change_info.expected_rate != price_change_info.actual_rate %}
+                                        <div class="mb-1 tabular-nums">
+                                            نرخ روزانه قبلی: <span class="text-decoration-line-through">{{ price_change_info.expected_rate|toman }}</span> تومان
+                                            ← نرخ فعلی: <strong class="text-dark">{{ price_change_info.actual_rate|toman }}</strong> تومان
+                                        </div>
+                                    {% else %}
+                                        <div class="mb-1 tabular-nums">
+                                            نرخ روزانه قطعی: <strong class="text-dark">{{ price_change_info.actual_rate|toman }}</strong> تومان
+                                        </div>
+                                    {% endif %}
+                                    {% if price_change_info.start_date and price_change_info.end_date %}
+                                        <div class="mb-1 tabular-nums">
+                                            بازه پیش‌فاکتور: <span class="bidi-ltr">{{ price_change_info.start_date|jalali }}</span> تا <span class="bidi-ltr">{{ price_change_info.end_date|jalali }}</span>
+                                        </div>
+                                    {% endif %}
+                                    <div class="mb-2 tabular-nums">
+                                        مبلغ کل جدید (<span class="fw-bold">{{ price_change_info.days|fa_digits }}</span> روز):
+                                        <strong class="text-royal">{{ price_change_info.new_total|toman }}</strong> تومان
+                                    </div>
+                                    <div id="quote-date-mismatch-note" class="alert alert-danger small py-1 px-2 mb-2 d-none" role="status">
+                                        بازه زمانی را تغییر داده‌اید؛ با ارسال فرم، پیش‌فاکتور جدید محاسبه و نیازمند تأیید مجدد خواهد بود.
+                                    </div>
+                                    <div class="form-check">
+                                        {{ rental_form.confirm_price_change }}
+                                        <label class="form-check-label fw-bold" for="{{ rental_form.confirm_price_change.id_for_label }}">
+                                            {{ rental_form.confirm_price_change.label }}
+                                        </label>
+                                    </div>
+                                    {% if rental_form.confirm_price_change.errors %}
+                                        <div class="text-danger small mt-1">{{ rental_form.confirm_price_change.errors.0 }}</div>
+                                    {% endif %}
+                                </div>
+                            {% endif %}
+
                             <div class="mb-3">
-                                <label class="form-label small fw-bold">{{ rental_form.start_date.label }} <span class="text-danger">*</span></label>
+                                <label for="{{ rental_form.start_date.id_for_label }}" class="form-label small fw-bold">{{ rental_form.start_date.label }} <span class="text-danger">*</span></label>
                                 {{ rental_form.start_date }}
                                 {% if rental_form.start_date.errors %}
                                     <div class="text-danger small mt-1">{{ rental_form.start_date.errors.0 }}</div>
@@ -174,60 +193,121 @@
                             </div>
 
                             <div class="mb-3">
-                                <label class="form-label small fw-bold">{{ rental_form.end_date.label }} <span class="text-danger">*</span></label>
+                                <label for="{{ rental_form.end_date.id_for_label }}" class="form-label small fw-bold">{{ rental_form.end_date.label }} <span class="text-danger">*</span></label>
                                 {{ rental_form.end_date }}
                                 {% if rental_form.end_date.errors %}
                                     <div class="text-danger small mt-1">{{ rental_form.end_date.errors.0 }}</div>
                                 {% endif %}
                             </div>
 
-                            <!-- Live Availability & Price Quote Preview (AJAX/Fetch) -->
-                            <div id="availability-status-badge" class="alert small py-2 mb-3 rounded-3 d-none" role="status"></div>
+                            <!-- Live Availability & Price Quote Preview -->
+                            <div id="availability-status-badge" class="alert small py-2 mb-3 rounded-3 d-none" role="status" aria-live="polite"></div>
 
                             <div id="price-preview-box" class="price-calc-box p-3 mb-3 d-none">
                                 <div class="d-flex justify-content-between small mb-1">
-                                    <span class="text-muted">مدت اجاره انتخابی:</span>
+                                    <span class="text-muted">مدت اجاره (شروع تا پایان):</span>
                                     <strong class="tabular-nums" id="calc-days">۰ روز</strong>
                                 </div>
                                 <div class="d-flex justify-content-between small mb-2 pb-2 border-bottom border-primary-subtle">
                                     <span class="text-muted">نرخ روزانه:</span>
-                                    <span class="tabular-nums"><span class="price-num">{{ car.daily_price }}</span> تومان</span>
+                                    <span class="tabular-nums"><span id="calc-daily-rate">{{ car.daily_price|toman }}</span> تومان</span>
                                 </div>
-                                <div class="d-flex justify-content-between align-items-center">
-                                    <span class="fw-bold small text-dark">برآورد مبلغ کل:</span>
-                                    <span class="fw-bold text-royal fs-5 tabular-nums"><span id="calc-total">۰</span> <span class="small fw-normal">تومان</span></span>
+                                <div id="live-rate-change-note" class="alert alert-warning small py-1 px-2 mb-2 d-none" role="status">
+                                    نرخ روزانه این خودرو به‌روزرسانی شده است؛ مبلغ نهایی هنگام ثبت با نرخ فعلی محاسبه می‌شود.
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center gap-2">
+                                    <span class="fw-bold small text-dark" id="calc-total-label">برآورد مبلغ کل:</span>
+                                    <span class="fw-bold text-royal fs-6 tabular-nums"><span id="calc-total">۰</span> <span class="small fw-normal">تومان</span></span>
                                 </div>
                             </div>
 
-                            <div id="price-preview-hint" class="alert bg-royal-tint border border-primary-subtle small py-2 mb-3 rounded-3">
-                                <i class="bi bi-calculator me-1"></i> با انتخاب تاریخ تحویل و عودت، برآورد مبلغ قرارداد به صورت خودکار نمایش داده می‌شود.
+                            <div class="text-muted small mb-3" style="line-height: 1.65;">
+                                <div><strong>نگهداری بازه و سهمیه:</strong> درخواست در انتظار، بازه را تا تصمیم مدیر، لغو شما یا پایان روز شروع نگه می‌دارد (سقف: ۳ درخواست معتبر، ۱ تا ۳۰ روز، تا ۱۸۰ روز آینده).</div>
+                                <div><strong>مهلت لغو:</strong> لغو توسط مشتری فقط تا پیش از فرارسیدن تاریخ شروع (فردا به بعد) ممکن است و برای درخواست با شروع امروز غیرفعال است.</div>
                             </div>
 
                             {% if prefilled_from_search %}
-                                <div class="alert alert-info small py-2 mb-3 rounded-3 border-0 bg-royal-tint">
-                                    <i class="bi bi-calendar2-week me-1"></i> تاریخ‌های انتخابی از آخرین جستجوی شما به صورت خودکار تکمیل شدند.
+                                <div class="alert alert-info small py-2 mb-3 rounded-3">
+                                    تاریخ‌ها از آخرین جستجوی شما تکمیل شدند.
                                 </div>
                             {% endif %}
 
-                            <button type="submit" class="btn btn-primary w-100 py-2 fw-bold shadow-sm">
-                                <i class="bi bi-send-check me-1"></i> ثبت درخواست اجاره
+                            <button type="submit" id="booking-submit-btn" class="btn btn-primary w-100 py-2 fw-bold">
+                                <i class="bi bi-send-check me-1" aria-hidden="true"></i> ثبت درخواست اجاره
                             </button>
                         </form>
                     {% else %}
-                        <div class="text-center py-3">
-                            <p class="text-muted small mb-3">برای ثبت درخواست رزرو این خودرو، ابتدا باید وارد حساب کاربری خود شوید.</p>
-                            <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="btn btn-primary w-100 fw-bold mb-2 py-2">
-                                <i class="bi bi-box-arrow-in-left me-1"></i> ورود به سامانه
+                        <div class="text-center py-2">
+                            <p class="text-muted small mb-3">برای ثبت درخواست اجاره این خودرو وارد شوید یا حساب جدید بسازید.</p>
+                            <a href="{% url 'accounts:login' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-primary w-100 fw-bold mb-2 py-2">
+                                ورود به سامانه
                             </a>
-                            <a href="{% url 'accounts:register' %}" class="btn btn-slate w-100 btn-sm py-2">
+                            <a href="{% url 'accounts:register' %}?next={{ request.get_full_path|urlencode }}" class="btn btn-slate w-100 btn-sm py-2">
                                 ایجاد حساب کاربری جدید
                             </a>
                         </div>
                     {% endif %}
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- 3. Specifications, Features & Pickup Map -->
+        <div class="car-detail-specs">
+            <div class="card card-custom p-3 p-md-4">
+                <h2 class="h5 fw-bold mb-3 heading-navy">مشخصات ثبت‌شده خودرو</h2>
+                <div class="row g-3 mb-4 text-center">
+                    <div class="col-sm-4 col-6">
+                        <div class="py-2 px-3 rounded-3 bg-light h-100">
+                            <span class="text-muted small d-block">ظرفیت سرنشین</span>
+                            <strong class="fs-6 tabular-nums">{{ car.capacity|fa_digits }} نفر</strong>
+                        </div>
+                    </div>
+                    <div class="col-sm-4 col-6">
+                        <div class="py-2 px-3 rounded-3 bg-light h-100">
+                            <span class="text-muted small d-block">سال ساخت (میلادی)</span>
+                            <strong class="fs-6 tabular-nums">{{ car.year|fa_digits }}</strong>
+                        </div>
+                    </div>
+                    <div class="col-sm-4 col-12">
+                        <div class="py-2 px-3 rounded-3 bg-light h-100">
+                            <span class="text-muted small d-block">وضعیت فعلی</span>
+                            <strong class="fs-6">{{ car.effective_status_display }}</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <h2 class="h5 fw-bold mb-2 heading-navy">امکانات و آپشن‌ها</h2>
+                <div class="p-3 rounded-3 bg-light mb-4">
+                    {% if car.features %}
+                        <p class="text-body mb-0 wrap-anywhere" style="line-height: 1.8;">{{ car.features|linebreaksbr }}</p>
+                    {% else %}
+                        <p class="text-muted mb-0 small">امکاناتی برای این خودرو ثبت نشده است.</p>
+                    {% endif %}
+                </div>
+
+                <h2 class="h5 fw-bold mb-2 heading-navy">موقعیت و آدرس محل تحویل</h2>
+                <div class="p-3 rounded-3 bg-light mb-2 d-flex align-items-start gap-2">
+                    <i class="bi bi-geo-alt-fill text-emerald fs-5 flex-shrink-0" aria-hidden="true"></i>
+                    <span class="fw-medium wrap-anywhere">
+                        {% if car.pickup_address %}
+                            {{ car.pickup_address }}
+                        {% else %}
+                            آدرس محل تحویل ثبت نشده است.
+                        {% endif %}
+                    </span>
+                </div>
+
+                {% if car.has_coordinates %}
+                    <div id="pickup-map" class="border mb-2" role="region" aria-label="نقشه موقعیت تحویل خودرو"></div>
+                    <div id="map-offline-note" class="alert alert-warning small py-2 mb-2 d-none" role="status">
+                        بارگذاری نقشه آنلاین انجام نشد (ممکن است اینترنت قطع باشد). آدرس متنی و مختصات ثبت‌شده در بالا و پایین همچنان معتبرند.
+                    </div>
+                    <small class="text-muted tabular-nums">
+                        مختصات جغرافیایی: <span class="bidi-ltr">({{ car.latitude }}, {{ car.longitude }})</span>
+                    </small>
                 {% else %}
-                    <div class="alert alert-warning text-center small mb-0 rounded-3">
-                        <i class="bi bi-exclamation-triangle-fill fs-3 d-block mb-2"></i>
-                        این خودرو در حال حاضر در وضعیت «{{ car.get_status_display }}» قرار دارد و امکان ثبت درخواست جدید برای آن وجود ندارد.
+                    <div class="alert alert-light border small text-muted mb-0">
+                        مختصات جغرافیایی برای نمایش روی نقشه ثبت نشده است.
                     </div>
                 {% endif %}
             </div>
@@ -235,12 +315,9 @@
     </div>
 
     {% if recently_viewed_cars %}
-    <!-- Recently Viewed Cars (Session Persistence) -->
-    <section class="mt-5 pt-4 border-top" id="recently-viewed-section">
-        <h4 class="fw-bold mb-3 heading-navy">
-            <i class="bi bi-clock-history text-royal me-1"></i> خودروهای اخیراً مشاهده‌شده
-        </h4>
-        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+    <section class="mt-4 pt-3 border-top" id="recently-viewed-section">
+        <h2 class="h5 fw-bold mb-3 heading-navy">خودروهای اخیراً مشاهده‌شده</h2>
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
             {% for recent_car in recently_viewed_cars %}
                 <div class="col">
                     {% include 'partials/_car_card.html' with car=recent_car %}
@@ -250,35 +327,54 @@
     </section>
     {% endif %}
 </div>
+
+{% if car.has_coordinates %}
+    <script id="car-location-data" type="application/json">{"lat": {{ car.latitude|stringformat:"f" }}, "lng": {{ car.longitude|stringformat:"f" }}, "title": "محل تحویل {{ car.brand.name|escapejs }} {{ car.model_name|escapejs }}", "address": "{{ car.pickup_address|escapejs }}"}</script>
+{% endif %}
 {% endblock %}
 
 {% block extra_js %}
-<!-- Leaflet JS for Map rendering (Non-blocking with fallback) -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer onerror="_loadFallbackJs('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', initPickupMap)"></script>
+{% if car.has_coordinates %}
+<script src="{% static 'vendor/leaflet/leaflet.min.js' %}" defer></script>
+{% endif %}
 <script>
     function initPickupMap() {
-        if (typeof L === 'undefined') return;
+        var dataEl = document.getElementById('car-location-data');
         var mapEl = document.getElementById('pickup-map');
-        if (!mapEl || mapEl.dataset.mapInit) return;
+        var offlineNote = document.getElementById('map-offline-note');
+        if (!dataEl || !mapEl || mapEl.dataset.mapInit) return;
+
+        var payload;
+        try {
+            payload = JSON.parse(dataEl.textContent);
+        } catch (e) {
+            return;
+        }
+        if (typeof payload.lat !== 'number' || typeof payload.lng !== 'number' || !Number.isFinite(payload.lat) || !Number.isFinite(payload.lng)) {
+            return;
+        }
+        if (typeof L === 'undefined') {
+            if (offlineNote) offlineNote.classList.remove('d-none');
+            return;
+        }
         mapEl.dataset.mapInit = '1';
 
-        var lat = parseFloat("{{ car.latitude|default:35.6892|stringformat:'f' }}") || 35.6892;
-        var lng = parseFloat("{{ car.longitude|default:51.3890|stringformat:'f' }}") || 51.3890;
-
-        var map = L.map('pickup-map').setView([lat, lng], 14);
-
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        var map = L.map('pickup-map').setView([payload.lat, payload.lng], 14);
+        var tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             attribution: '© OpenStreetMap contributors'
         }).addTo(map);
+        tileLayer.on('tileerror', function () {
+            if (offlineNote) offlineNote.classList.remove('d-none');
+        });
 
-        var marker = L.marker([lat, lng]).addTo(map);
+        var marker = L.marker([payload.lat, payload.lng]).addTo(map);
         var popupWrap = document.createElement('div');
         popupWrap.dir = 'rtl';
         popupWrap.style.textAlign = 'right';
         var popupTitle = document.createElement('b');
-        popupTitle.textContent = "محل تحویل {{ car.brand.name|escapejs }} {{ car.model_name|escapejs }}";
+        popupTitle.textContent = payload.title;
         var popupAddr = document.createElement('span');
-        popupAddr.textContent = "{{ car.pickup_address|escapejs }}";
+        popupAddr.textContent = payload.address || '';
         popupWrap.appendChild(popupTitle);
         popupWrap.appendChild(document.createElement('br'));
         popupWrap.appendChild(popupAddr);
@@ -292,81 +388,219 @@
         var startInput = form.querySelector('[name="start_date"]');
         var endInput = form.querySelector('[name="end_date"]');
         var previewBox = document.getElementById('price-preview-box');
-        var hintBox = document.getElementById('price-preview-hint');
         var statusBadge = document.getElementById('availability-status-badge');
         var daysEl = document.getElementById('calc-days');
+        var dailyRateEl = document.getElementById('calc-daily-rate');
+        var liveRateNoteEl = document.getElementById('live-rate-change-note');
         var totalEl = document.getElementById('calc-total');
+        var totalLabel = document.getElementById('calc-total-label');
+        var submitBtn = document.getElementById('booking-submit-btn');
         var availabilityUrl = "{% url 'rentals:check_availability' %}";
         var carId = "{{ car.pk }}";
         if (!startInput || !endInput || !previewBox) return;
 
         var activeFetch = null;
+        var seq = 0;
 
-        function setStatusBadge(kind, text) {
+        function parseToIso(val) {
+            if (!val) return '';
+            if (window.RentinoJalali) {
+                return window.RentinoJalali.parseInputToIso(val);
+            }
+            return /^\d{4}-\d{2}-\d{2}$/.test(val) ? val : '';
+        }
+
+        function formatTomanFa(num) {
+            var formatted = Math.round(num).toLocaleString('en-US').replace(/,/g, '٬');
+            return window.RentinoJalali ? window.RentinoJalali.toPersianDigits(formatted) : formatted;
+        }
+
+        function toFa(val) {
+            return window.RentinoJalali ? window.RentinoJalali.toPersianDigits(val) : String(val);
+        }
+
+        function addDaysIso(isoStr, days) {
+            if (window.RentinoJalali) {
+                return window.RentinoJalali.addDaysIso(isoStr, days);
+            }
+            if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return '';
+            var parts = isoStr.split('-').map(Number);
+            var dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + days));
+            return dt.toISOString().slice(0, 10);
+        }
+
+        function syncEndDateBounds(notifyIfCleared) {
+            var startIso = parseToIso(startInput.value);
+            if (!startIso) return false;
+            var minEnd = addDaysIso(startIso, 1);
+            var maxEnd = addDaysIso(startIso, 30);
+            if (minEnd) endInput.dataset.minGregorian = minEnd;
+            if (maxEnd) endInput.dataset.maxGregorian = maxEnd;
+            var endIso = parseToIso(endInput.value);
+            if (endIso && ((minEnd && endIso < minEnd) || (maxEnd && endIso > maxEnd))) {
+                endInput.value = '';
+                endInput.dataset.gregorianValue = '';
+                if (notifyIfCleared) {
+                    setStatusBadge('warning', 'تاریخ پایان قبلی با تاریخ شروع جدید معتبر نبود (باید ۱ تا ۳۰ روز بعد از شروع باشد) و بازنشانی شد.', false);
+                }
+                return true;
+            }
+            return false;
+        }
+
+        // بازگردانی وضعیت دکمه در بازگشت از تاریخچه مرورگر (bfcache)
+        window.addEventListener('pageshow', function () {
+            if (submitBtn) {
+                submitBtn.dataset.submitted = '';
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="bi bi-send-check me-1" aria-hidden="true"></i> ثبت درخواست اجاره';
+            }
+        });
+
+        // جلوگیری از دوبار کلیک و ثبت هم‌زمان
+        form.addEventListener('submit', function () {
+            if (submitBtn && !submitBtn.dataset.submitted) {
+                submitBtn.dataset.submitted = '1';
+                submitBtn.disabled = true;
+                submitBtn.textContent = 'در حال ثبت درخواست...';
+            }
+        });
+
+        function setStatusBadge(kind, text, showRetry) {
             if (!statusBadge) return;
-            statusBadge.classList.remove('d-none', 'alert-success', 'alert-danger', 'alert-info', 'border-success-subtle', 'border-danger-subtle');
+            statusBadge.className = 'alert small py-2 mb-3 rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2';
             if (kind === 'ok') {
                 statusBadge.classList.add('alert-success', 'border', 'border-success-subtle');
-                statusBadge.innerHTML = '<i class="bi bi-check-circle-fill text-emerald me-1"></i> ' + text;
             } else if (kind === 'error') {
                 statusBadge.classList.add('alert-danger', 'border', 'border-danger-subtle');
-                statusBadge.innerHTML = '<i class="bi bi-exclamation-octagon-fill me-1"></i> ' + text;
+            } else if (kind === 'warning') {
+                statusBadge.classList.add('alert-warning', 'border', 'border-warning-subtle');
             } else {
                 statusBadge.classList.add('alert-info');
-                statusBadge.textContent = text;
+            }
+            statusBadge.textContent = '';
+            var span = document.createElement('span');
+            span.textContent = text;
+            statusBadge.appendChild(span);
+            if (showRetry) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn btn-outline-primary btn-sm py-0 px-2';
+                btn.textContent = 'تلاش مجدد';
+                btn.addEventListener('click', updatePreview);
+                statusBadge.appendChild(btn);
             }
         }
 
-        function updatePreview() {
+        function updatePreview(notifyClearedEnd) {
+            if (activeFetch) {
+                activeFetch.abort();
+                activeFetch = null;
+            }
+            // پاک‌سازی فوری نشان سبز قدیمی پیش از هر بررسی تازه
+            if (statusBadge) {
+                statusBadge.classList.add('d-none');
+                statusBadge.textContent = '';
+            }
+            previewBox.classList.add('d-none');
+
+            var wasCleared = syncEndDateBounds(Boolean(notifyClearedEnd));
+
+            var startIso = parseToIso(startInput.value);
+            var endIso = parseToIso(endInput.value);
+
             if (!startInput.value || !endInput.value) {
-                previewBox.classList.add('d-none');
-                if (statusBadge) statusBadge.classList.add('d-none');
-                if (hintBox) hintBox.classList.remove('d-none');
+                if (!wasCleared && startInput.value !== endInput.value && (startInput.value || endInput.value)) {
+                    setStatusBadge('info', 'برای بررسی آزادی بازه، هر دو تاریخ شروع و پایان را انتخاب کنید.', false);
+                }
+                return;
+            }
+            if (!startIso || !endIso) {
+                setStatusBadge('error', 'فرمت تاریخ شمسی معتبر نیست (مثال صحیح: ۱۴۰۵/۱۰/۰۱).', false);
                 return;
             }
 
-            if (activeFetch) activeFetch.abort();
+            var mySeq = ++seq;
             activeFetch = new AbortController();
+            var controller = activeFetch;
+
+            setStatusBadge('info', 'در حال بررسی آزادی خودرو از سرور...', false);
 
             var params = new URLSearchParams({
                 car_id: carId,
-                start_date: startInput.value,
-                end_date: endInput.value
+                start_date: startIso,
+                end_date: endIso
             });
 
             fetch(availabilityUrl + '?' + params.toString(), {
                 headers: {'X-Requested-With': 'XMLHttpRequest'},
-                signal: activeFetch.signal
+                signal: controller.signal
             })
-                .then(function (resp) { return resp.json(); })
-                .then(function (data) {
+                .then(function (resp) {
+                    return resp.json().then(function (data) {
+                        return { ok: resp.ok, data: data };
+                    });
+                })
+                .then(function (res) {
+                    if (mySeq !== seq) return;
+                    var data = res.data || {};
+                    if (dailyRateEl && typeof data.daily_price === 'number' && data.daily_price > 0) {
+                        dailyRateEl.textContent = formatTomanFa(data.daily_price);
+                        if (liveRateNoteEl) {
+                            if (Math.round(data.daily_price) !== Math.round(dailyRate)) {
+                                liveRateNoteEl.classList.remove('d-none');
+                            } else {
+                                liveRateNoteEl.classList.add('d-none');
+                            }
+                        }
+                    }
                     if (data.days > 0 && data.total_price > 0) {
-                        daysEl.textContent = data.days + ' روز';
-                        totalEl.textContent = Math.round(data.total_price).toLocaleString('en-US');
+                        daysEl.textContent = toFa(data.days) + ' روز';
+                        totalEl.textContent = formatTomanFa(data.total_price);
+                        if (totalLabel) totalLabel.textContent = 'برآورد مبلغ کل:';
                         previewBox.classList.remove('d-none');
-                        if (hintBox) hintBox.classList.add('d-none');
                     } else {
                         previewBox.classList.add('d-none');
                     }
-                    setStatusBadge(data.available ? 'ok' : 'error', data.message);
+                    setStatusBadge(data.available ? 'ok' : 'error', data.message || 'خطا در بررسی بازه.', false);
                 })
                 .catch(function (err) {
-                    if (err.name === 'AbortError') return;
-                    var startDate = new Date(startInput.value + 'T00:00:00');
-                    var endDate = new Date(endInput.value + 'T00:00:00');
+                    if (err.name === 'AbortError' || mySeq !== seq) return;
+                    var startDate = new Date(startIso + 'T00:00:00');
+                    var endDate = new Date(endIso + 'T00:00:00');
                     var diffDays = Math.round((endDate - startDate) / 86400000);
                     if (Number.isFinite(diffDays) && diffDays > 0 && dailyRate > 0) {
-                        daysEl.textContent = diffDays + ' روز';
-                        totalEl.textContent = Math.round(diffDays * dailyRate).toLocaleString('en-US');
+                        daysEl.textContent = toFa(diffDays) + ' روز';
+                        totalEl.textContent = formatTomanFa(diffDays * dailyRate);
+                        if (totalLabel) totalLabel.textContent = 'مبلغ تخمینی محلی:';
                         previewBox.classList.remove('d-none');
-                        if (hintBox) hintBox.classList.add('d-none');
                     }
+                    setStatusBadge('warning', 'بررسی آزادی از سرور ناموفق بود (تأیید نشده). مبلغ نمایش‌داده‌شده فقط تخمینی است و اعتبار نهایی هنگام ثبت در سرور بررسی می‌شود.', true);
                 });
         }
 
-        startInput.addEventListener('change', updatePreview);
-        endInput.addEventListener('change', updatePreview);
-        updatePreview();
+        function syncQuoteDateMatchNotice() {
+            var confirmBox = document.getElementById('price-change-confirm-box');
+            var mismatchNote = document.getElementById('quote-date-mismatch-note');
+            var confirmCheckbox = form.querySelector('[name="confirm_price_change"]');
+            if (!confirmBox || !mismatchNote) return;
+            var qStart = confirmBox.dataset.quoteStart || '';
+            var qEnd = confirmBox.dataset.quoteEnd || '';
+            var curStart = parseToIso(startInput.value);
+            var curEnd = parseToIso(endInput.value);
+            if (qStart && qEnd && (curStart !== qStart || curEnd !== qEnd)) {
+                mismatchNote.classList.remove('d-none');
+                if (confirmCheckbox) confirmCheckbox.checked = false;
+            } else {
+                mismatchNote.classList.add('d-none');
+            }
+        }
+
+        startInput.addEventListener('change', function () { syncQuoteDateMatchNotice(); updatePreview(true); });
+        endInput.addEventListener('change', function () { syncQuoteDateMatchNotice(); updatePreview(false); });
+        syncEndDateBounds(false);
+        syncQuoteDateMatchNotice();
+        updatePreview(false);
     }
 
     document.addEventListener("DOMContentLoaded", function () {

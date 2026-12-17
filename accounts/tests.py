@@ -355,18 +355,26 @@ class AccountsPhase4VerificationPermissionsDashboardTests(TestCase):
 
         token_obj = VerificationToken.objects.for_user(new_user).by_type('EMAIL').valid().first()
         self.assertIsNotNone(token_obj)
+        # مقدار ذخیره‌شده در دیتابیس باید هش ۶۴ کاراکتری باشد نه توکن خام
+        self.assertEqual(len(token_obj.token), 64)
 
-        # بررسی نمایش بنر حالت تست محلی پس از ریدایرکت در DEBUG=True
+        import re
+        match = re.search(r'/accounts/verify-email/([^/\s]+)/', mail.outbox[0].body)
+        self.assertIsNotNone(match)
+        raw_token = match.group(1)
+        self.assertNotEqual(raw_token, token_obj.token)
+
+        # بررسی نمایش بنر حالت تست محلی پس از ریدایرکت در DEBUG=True (توکن خام نه هش)
         home_resp = self.client.get(reverse('core:home'))
         self.assertIn('حالت تست محلی', home_resp.content.decode('utf-8'))
-        self.assertIn(token_obj.token, home_resp.content.decode('utf-8'))
+        self.assertIn(raw_token, home_resp.content.decode('utf-8'))
 
         # ارسال مجدد سریع باید محدود شود
         throttle_resp = self.client.post(reverse('accounts:resend_email_verification'), follow=True)
         self.assertIn('ثانیه', throttle_resp.content.decode('utf-8'))
 
         # تأیید موفق ایمیل با توکن معتبر
-        verify_resp = self.client.get(reverse('accounts:verify_email', args=[token_obj.token]))
+        verify_resp = self.client.get(reverse('accounts:verify_email', args=[raw_token]))
         self.assertEqual(verify_resp.status_code, 302)
         new_user.refresh_from_db()
         token_obj.refresh_from_db()
@@ -375,7 +383,7 @@ class AccountsPhase4VerificationPermissionsDashboardTests(TestCase):
 
         # استفاده مجدد از همان توکن باید رد و در لاگ امنیتی ثبت شود
         with self.assertLogs('car_rental.security', level='WARNING') as cm_reuse:
-            reuse_resp = self.client.get(reverse('accounts:verify_email', args=[token_obj.token]), follow=True)
+            reuse_resp = self.client.get(reverse('accounts:verify_email', args=[raw_token]), follow=True)
         self.assertIn('Invalid or expired email verification token attempt', '\n'.join(cm_reuse.output))
         self.assertIn('نامعتبر یا منقضی', reuse_resp.content.decode('utf-8'))
 
@@ -402,16 +410,22 @@ class AccountsPhase4VerificationPermissionsDashboardTests(TestCase):
     def test_sms_otp_flow_persian_digits_and_max_attempts_lockout(self):
         self.client.force_login(self.customer)
 
-        # ارسال کد OTP ۶ رقمی
+        # ارسال کد OTP ۶ رقمی (ذخیره به‌صورت هش کلیددار و شبیه‌سازی صادقانه)
         send_resp = self.client.post(reverse('accounts:verify_sms'), data={'action': 'send'})
         self.assertEqual(send_resp.status_code, 302)
         sms_token = VerificationToken.objects.for_user(self.customer).by_type('SMS').valid().first()
         self.assertIsNotNone(sms_token)
-        self.assertEqual(len(sms_token.token), 6)
-        self.assertTrue(NotificationLog.objects.for_user(self.customer).by_channel('SMS').sent().exists())
+        self.assertEqual(len(sms_token.token), 64)
+        sms_log = NotificationLog.objects.for_user(self.customer).by_channel('SMS').first()
+        self.assertIsNotNone(sms_log)
+        self.assertEqual(sms_log.status, 'SIMULATED')
+        self.assertFalse(sms_log.is_sent)
+        raw_otp = self.client.session.get('local_demo_sms_code')
+        self.assertEqual(len(raw_otp), 6)
+        self.assertNotIn(raw_otp, sms_log.message)
 
         # ورود ۵ بار کد اشتباه باید توکن را باطل کند
-        wrong_code = '000000' if sms_token.token != '000000' else '999999'
+        wrong_code = '000000' if raw_otp != '000000' else '999999'
         for _ in range(MAX_OTP_ATTEMPTS):
             with self.assertLogs('car_rental.security', level='WARNING'):
                 self.client.post(reverse('accounts:verify_sms'), data={'action': 'verify', 'otp_code': wrong_code})
@@ -426,8 +440,8 @@ class AccountsPhase4VerificationPermissionsDashboardTests(TestCase):
             created_at=timezone.now() - timedelta(minutes=2),
         )
         self.client.post(reverse('accounts:verify_sms'), data={'action': 'send'})
-        new_sms = VerificationToken.objects.for_user(self.customer).by_type('SMS').valid().first()
-        persian_digits = new_sms.token.translate(str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
+        new_raw_otp = self.client.session.get('local_demo_sms_code')
+        persian_digits = new_raw_otp.translate(str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
 
         ok_resp = self.client.post(
             reverse('accounts:verify_sms'),
@@ -481,7 +495,8 @@ class AccountsPhase4VerificationPermissionsDashboardTests(TestCase):
         cust_dash = self.client.get(reverse('accounts:customer_dashboard'))
         self.assertEqual(cust_dash.status_code, 200)
         cust_html = cust_dash.content.decode('utf-8')
-        self.assertIn('12,000,000'.replace(',', '') if False else '12000000', cust_html)
+        self.assertIn('۱۲٬۰۰۰٬۰۰۰', cust_html)
+        self.assertIn('ارزش قراردادهای تأییدشده و پایان‌یافته', cust_html)
         self.assertIn('در انتظار تأیید', cust_html)
 
         with self.assertLogs('car_rental.security', level='WARNING'):

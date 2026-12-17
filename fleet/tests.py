@@ -22,6 +22,7 @@ from .views import (
     car_update_view,
     manager_car_list_view,
 )
+from core.jalali import format_jalali_date
 from core.views import home_view
 
 
@@ -101,7 +102,10 @@ class FleetViewsAndFormsTests(TestCase):
         self.client.force_login(self.manager)
         self.assertEqual(self.client.get(url).status_code, 405)
 
-        resp = self.client.post(url, data={'status': 'MAINTENANCE'})
+        resp = self.client.post(
+            url,
+            data={'status': 'MAINTENANCE', 'record_version': self.car_available.version},
+        )
         self.assertEqual(resp.status_code, 302)
         self.assertEqual(resp.url, reverse('fleet:manager_car_list'))
         self.car_available.refresh_from_db()
@@ -127,7 +131,7 @@ class FleetViewsAndFormsTests(TestCase):
         resp = car_list_view(req_overlap)
         self.assertEqual(resp.status_code, 200)
         html_overlap = resp.content.decode('utf-8')
-        self.assertIn('0 خودرو یافت شد', html_overlap)
+        self.assertIn('۰ خودرو یافت شد', html_overlap)
 
         # بازه غیرمتداخل باید خودروی AVAILABLE را نشان دهد ولی MAINTENANCE را حذف کند
         free_start = today + timedelta(days=6)
@@ -138,7 +142,7 @@ class FleetViewsAndFormsTests(TestCase):
         )
         resp_free = car_list_view(req_free)
         html_free = resp_free.content.decode('utf-8')
-        self.assertIn('1 خودرو یافت شد', html_free)
+        self.assertIn('۱ خودرو یافت شد', html_free)
         self.assertIn('Camry', html_free)
         self.assertNotIn('RAV4', html_free)
 
@@ -235,7 +239,7 @@ class FleetViewsAndFormsTests(TestCase):
         self.client.force_login(self.manager)
         resp = self.client.post(
             reverse('fleet:car_status_change', args=[self.car_available.pk]),
-            data={'status': 'MAINTENANCE'},
+            data={'status': 'MAINTENANCE', 'record_version': self.car_available.version},
         )
         self.assertEqual(resp.status_code, 302)
         self.car_available.refresh_from_db()
@@ -376,8 +380,8 @@ class FleetPhase3ManagersSessionsCookiesLoggingTests(TestCase):
         detail_resp = car_detail_view(detail_req, pk=self.car2.pk)
         self.assertEqual(detail_resp.status_code, 200)
         html = detail_resp.content.decode('utf-8')
-        self.assertIn(start, html)
-        self.assertIn(end, html)
+        self.assertIn(format_jalali_date(start), html)
+        self.assertIn(format_jalali_date(end), html)
 
         # پاک کردن جستجوی ذخیره‌شده
         clear_req = self._make_request(

@@ -1,5 +1,7 @@
 import logging
+import secrets
 from urllib.parse import urlencode
+from django.forms.utils import ErrorDict, ErrorList
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
 from django.contrib.auth.decorators import permission_required
@@ -24,6 +26,7 @@ from .utils import (
     save_last_search,
 )
 from rentals.forms import RentalRequestForm
+from rentals.quotes import create_page_quote, get_quote_for_flow
 
 logger = logging.getLogger(__name__)
 
@@ -48,10 +51,11 @@ def car_list_view(request):
     if query_data.get('q') and not query_data.get('model_query'):
         query_data['model_query'] = query_data['q']
 
-    cars = Car.objects.with_related()
+    cars = Car.objects.with_related().with_effective_status()
     has_search_params = any(query_data.get(k) for k in SEARCH_PARAM_KEYS)
     form = CarSearchFilterForm(query_data if has_search_params else None)
 
+    form_is_invalid = form.is_bound and not form.is_valid()
     if form.is_bound and form.is_valid():
         brand = form.cleaned_data.get('brand')
         model_query = form.cleaned_data.get('model_query')
@@ -69,6 +73,9 @@ def car_list_view(request):
             .available_for_dates(start_date, end_date)
         )
         save_last_search(request.session, form.cleaned_data)
+    elif form_is_invalid:
+        # در صورت خطای فیلتر (مثل بازه قیمت وارونه یا بازه تاریخی نامعتبر)، فهرست کل ناوگان نمایش داده نمی‌شود
+        cars = cars.none()
 
     sort_field = SORT_OPTIONS[sort_by][0]
     cars = cars.order_by(sort_field)
@@ -97,7 +104,7 @@ def car_list_view(request):
     if active_filter_params:
         logger.info(
             f'Fleet search executed | filters={active_filter_params} | sort={sort_by} '
-            f'| view={view_mode} | page={page_obj.number} | results={total_results}'
+            f'| view={view_mode} | page={page_obj.number} | results={total_results} | valid={not form_is_invalid}'
         )
     else:
         logger.debug(
@@ -105,10 +112,16 @@ def car_list_view(request):
             f'| page={page_obj.number} | results={total_results}'
         )
 
+    field_errors = {
+        field: [str(e) for e in errs]
+        for field, errs in form.errors.items()
+    } if form_is_invalid else {}
+
     context = {
         'cars': page_obj,
         'page_obj': page_obj,
         'form': form,
+        'form_is_invalid': form_is_invalid,
         'total_results': total_results,
         'view_mode': view_mode,
         'sort_by': sort_by,
@@ -124,7 +137,9 @@ def car_list_view(request):
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
         results_html = render_to_string('partials/_car_grid_results.html', context, request=request)
         response = JsonResponse({
+            'ok': not form_is_invalid,
             'html': results_html,
+            'errors': field_errors,
             'total_results': total_results,
             'page_number': page_obj.number,
             'num_pages': paginator.num_pages,
@@ -132,7 +147,7 @@ def car_list_view(request):
             'sort_by': sort_by,
             'filter_query': context['filter_query'],
             'has_active_filters': context['has_active_filters'],
-        })
+        }, status=400 if form_is_invalid else 200)
     else:
         response = render(request, 'fleet/car_list.html', context)
 
@@ -149,7 +164,7 @@ def car_detail_view(request, pk):
     """
     نمای جزییات مشخصات کامل خودرو، ثبت در لیست اخیراً مشاهده‌شده و پیش‌پرکردن تاریخ رزرو از سشن.
     """
-    car = get_object_or_404(Car.objects.with_related(), pk=pk)
+    car = get_object_or_404(Car.objects.with_related().with_effective_status(), pk=pk)
     viewer = request.user.username if getattr(request.user, 'is_authenticated', False) else 'anonymous'
     logger.info(f'Car detail viewed | car_id={car.pk} | model={car.brand.name} {car.model_name} | viewer={viewer}')
 
@@ -157,8 +172,77 @@ def car_detail_view(request, pk):
     record_recently_viewed_car(request.session, car.pk)
 
     initial_dates = get_last_search_dates(request.session)
-    rental_form = RentalRequestForm(car=car, initial=initial_dates or None)
-    similar_cars = Car.objects.with_related().by_brand(car.brand).exclude(pk=car.pk)[:3]
+    qflow = (request.GET.get('qflow') or '').strip()
+    sub_token = secrets.token_urlsafe(16)
+    price_change_info = None
+    current_qflow = ''
+    is_authenticated = getattr(request.user, 'is_authenticated', False)
+
+    flow_token, flow_quote = (
+        get_quote_for_flow(request.session, flow_id=qflow, user=request.user, car=car)
+        if (is_authenticated and qflow)
+        else (None, None)
+    )
+
+    if flow_quote is not None and flow_quote.get('kind') == 'price_confirmation':
+        current_qflow = flow_quote.get('flow_id') or ''
+        form_initial = {
+            'start_date': flow_quote.get('start_date') or '',
+            'end_date': flow_quote.get('end_date') or '',
+            'expected_daily_rate': flow_quote.get('daily_rate') or car.daily_price,
+            'submission_token': sub_token,
+            'quote_token': flow_token,
+        }
+        rental_form = RentalRequestForm(car=car, initial=form_initial)
+        err_dict = ErrorDict()
+        source_errors = flow_quote.get('errors') or {}
+        for field, err_list in source_errors.items():
+            err_dict[field] = ErrorList(err_list)
+        if err_dict:
+            rental_form._errors = err_dict
+        price_change_info = {
+            'expected_rate': int(flow_quote['previous_rate']) if flow_quote.get('previous_rate') else None,
+            'actual_rate': int(flow_quote['daily_rate']),
+            'old_total': int(flow_quote['previous_rate']) * int(flow_quote['days']) if flow_quote.get('previous_rate') else None,
+            'new_total': int(flow_quote['total_price']),
+            'days': int(flow_quote['days']),
+            'start_date': flow_quote.get('start_date'),
+            'end_date': flow_quote.get('end_date'),
+            'reason': flow_quote.get('reason') or 'price_changed',
+        }
+    elif flow_quote is not None and flow_quote.get('kind') == 'form_error':
+        flash_data = flow_quote.get('form_data') or {}
+        quote_token, _ = create_page_quote(request.session, user=request.user, car=car)
+        form_initial = {
+            'start_date': flash_data.get('start_date') or '',
+            'end_date': flash_data.get('end_date') or '',
+            'expected_daily_rate': flash_data.get('expected_daily_rate') or car.daily_price,
+            'submission_token': sub_token,
+            'quote_token': quote_token,
+        }
+        rental_form = RentalRequestForm(car=car, initial=form_initial)
+        error_dict = ErrorDict()
+        for field, err_list in (flow_quote.get('errors') or {}).items():
+            error_dict[field] = ErrorList(err_list)
+        rental_form._errors = error_dict
+    elif is_authenticated:
+        quote_token, _ = create_page_quote(
+            request.session,
+            user=request.user,
+            car=car,
+            start_date=initial_dates.get('start_date') if initial_dates else None,
+            end_date=initial_dates.get('end_date') if initial_dates else None,
+        )
+        form_initial = dict(initial_dates) if initial_dates else {}
+        form_initial['submission_token'] = sub_token
+        form_initial['quote_token'] = quote_token
+        rental_form = RentalRequestForm(car=car, initial=form_initial)
+    else:
+        form_initial = dict(initial_dates) if initial_dates else {}
+        form_initial['submission_token'] = sub_token
+        rental_form = RentalRequestForm(car=car, initial=form_initial)
+
+    similar_cars = Car.objects.with_related().with_effective_status().by_brand(car.brand).exclude(pk=car.pk)[:3]
     recently_viewed_cars = get_recently_viewed_cars(request.session, exclude_pk=car.pk)
 
     context = {
@@ -166,7 +250,10 @@ def car_detail_view(request, pk):
         'rental_form': rental_form,
         'similar_cars': similar_cars,
         'recently_viewed_cars': recently_viewed_cars,
-        'prefilled_from_search': bool(initial_dates),
+        'prefilled_from_search': bool(initial_dates and flow_quote is None),
+        'is_manual_rented': car.is_manual_rented,
+        'price_change_info': price_change_info,
+        'current_qflow': current_qflow,
     }
     return render(request, 'fleet/car_detail.html', context)
 
@@ -175,18 +262,27 @@ def car_detail_view(request, pk):
 @permission_required('fleet.can_manage_fleet', raise_exception=True)
 def manager_car_list_view(request):
     """
-    پنل مدیریت ناوگان برای مدیر سامانه.
+    پنل مدیریت ناوگان برای مدیر سامانه همراه با صفحه‌بندی و وضعیت مؤثر امروز.
     """
-    cars = Car.objects.with_related()
-    stats = cars.aggregate(
-        total=Count('id'),
-        available=Count('id', filter=Q(status='AVAILABLE')),
-        maintenance=Count('id', filter=Q(status='MAINTENANCE')),
-        rented=Count('id', filter=Q(status='RENTED')),
-    )
+    cars_qs = Car.objects.with_related().with_effective_status().order_by('-created_at', '-pk')
+    total_count = Car.objects.count()
+    available_count = Car.objects.available().count()
+    maintenance_count = Car.objects.in_maintenance().count()
+    rented_count = Car.objects.rented().count()
+    stats = {
+        'total': total_count,
+        'available': available_count,
+        'maintenance': maintenance_count,
+        'rented': rented_count,
+    }
+
+    paginator = Paginator(cars_qs, 10)
+    page_obj = paginator.get_page(request.GET.get('page'))
 
     context = {
-        'cars': cars,
+        'cars': page_obj,
+        'page_obj': page_obj,
+        'pagination_query': '',
         'stats': stats,
     }
     return render(request, 'fleet/manager_car_list.html', context)
@@ -225,29 +321,68 @@ def car_create_view(request):
 @permission_required('fleet.change_car', raise_exception=True)
 def car_update_view(request, pk):
     """
-    نمای ویرایش اطلاعات خودرو توسط مدیر سامانه.
+    نمای ویرایش اطلاعات خودرو توسط مدیر سامانه در تراکنش اتمیک با قفل ردیف و کنترل نسخه خوش‌بینانه.
     """
-    car = get_object_or_404(Car, pk=pk)
-
+    conflict_snapshot = None
+    conflict_pending = False
     if request.method == 'POST':
-        form = CarForm(request.POST, request.FILES, instance=car)
-        if form.is_valid():
-            form.save()
-            logger.info(
-                f'Car updated | car_id={car.pk} | model={car.brand.name} {car.model_name} '
-                f'| changed={form.changed_data} | manager={request.user.username}'
-            )
-            messages.success(request, f'اطلاعات خودرو {car.brand.name} {car.model_name} با موفقیت به‌روزرسانی شد.')
-            return redirect('fleet:manager_car_list')
-        else:
-            logger.warning(
-                f'Car update validation failed | car_id={car.pk} | manager={request.user.username} | errors={list(form.errors.keys())}'
-            )
-            messages.error(request, 'لطفاً خطاهای فرم ویرایش را برطرف کنید.')
+        with transaction.atomic():
+            car = get_object_or_404(Car.objects.select_for_update(of=('self',)).select_related('brand'), pk=pk)
+            form = CarForm(request.POST, request.FILES, instance=car, require_version=True)
+            if form.is_valid():
+                try:
+                    car = form.save()
+                except ValidationError as exc:
+                    for msg in exc.messages:
+                        form.add_error(None, msg)
+                    conflict_snapshot = CarForm._build_conflict_snapshot(car)
+                    conflict_pending = True
+                    mutable_data = form.data.copy()
+                    mutable_data['record_version'] = str(car.version)
+                    form.data = mutable_data
+                    messages.error(request, 'تعارض ویرایش هم‌زمان رخ داد. لطفاً مقادیر فعلی سامانه را بررسی کنید.')
+                else:
+                    logger.info(
+                        f'Car updated | car_id={car.pk} | model={car.brand.name} {car.model_name} '
+                        f'| version={car.version} | changed={form.changed_data} | manager={request.user.username}'
+                    )
+                    messages.success(request, f'اطلاعات خودرو {car.brand.name} {car.model_name} با موفقیت به‌روزرسانی شد.')
+                    return redirect('fleet:manager_car_list')
+            else:
+                if form.version_conflict:
+                    conflict_snapshot = form.conflict_snapshot
+                    conflict_pending = True
+                    mutable_data = form.data.copy()
+                    mutable_data['record_version'] = str(car.version)
+                    form.data = mutable_data
+                    logger.warning(
+                        f'Car update version conflict | car_id={car.pk} | db_version={car.version} '
+                        f'| submitted_version={request.POST.get("record_version")} | manager={request.user.username}'
+                    )
+                    messages.error(
+                        request,
+                        'تعارض ویرایش هم‌زمان: این خودرو پس از بازکردن فرم تغییر کرده است. مقادیر فعلی سامانه را بررسی کنید.',
+                    )
+                else:
+                    logger.warning(
+                        f'Car update validation failed | car_id={car.pk} | manager={request.user.username} | errors={list(form.errors.keys())}'
+                    )
+                    messages.error(request, 'لطفاً خطاهای فرم ویرایش را برطرف کنید.')
     else:
-        form = CarForm(instance=car)
+        car = get_object_or_404(Car.objects.select_related('brand'), pk=pk)
+        form = CarForm(instance=car, require_version=True)
 
-    return render(request, 'fleet/car_form.html', {'form': form, 'title': f'ویرایش خودرو {car.model_name}', 'car': car})
+    return render(
+        request,
+        'fleet/car_form.html',
+        {
+            'form': form,
+            'title': f'ویرایش خودرو {car.model_name}',
+            'car': car,
+            'conflict_snapshot': conflict_snapshot,
+            'conflict_pending': conflict_pending,
+        },
+    )
 
 
 @manager_required(redirect_to='fleet:car_list', error_message='دسترسی غیرمجاز.')
@@ -255,20 +390,24 @@ def car_update_view(request, pk):
 @require_POST
 def car_status_change_view(request, pk):
     """
-    تغییر سریع وضعیت خودرو توسط مدیر.
+    تغییر سریع وضعیت خودرو توسط مدیر با کنترل قفل و نسخه.
     """
     with transaction.atomic():
         car = get_object_or_404(Car.objects.select_for_update(), pk=pk)
         old_status = car.status
-        form = CarStatusUpdateForm(request.POST, instance=car)
+        form = CarStatusUpdateForm(request.POST, instance=car, require_version=True)
 
         if form.is_valid():
-            updated_car = form.save()
-            logger.info(
-                f'Car status changed | car_id={updated_car.pk} | {old_status} -> {updated_car.status} '
-                f'| manager={request.user.username}'
-            )
-            messages.success(request, f'وضعیت خودرو به «{updated_car.get_status_display()}» تغییر یافت.')
+            try:
+                updated_car = form.save()
+            except ValidationError as exc:
+                messages.error(request, exc.messages[0] if exc.messages else 'تغییر وضعیت نامعتبر است.')
+            else:
+                logger.info(
+                    f'Car status changed | car_id={updated_car.pk} | {old_status} -> {updated_car.status} '
+                    f'| version={updated_car.version} | manager={request.user.username}'
+                )
+                messages.success(request, f'وضعیت خودرو به «{updated_car.get_status_display()}» تغییر یافت.')
         else:
             errors = [err for err_list in form.errors.values() for err in err_list]
             logger.warning(

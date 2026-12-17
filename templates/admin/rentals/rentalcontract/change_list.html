@@ -1,0 +1,11 @@
+{% extends "admin/change_list.html" %}
+{% block content_title %}
+{{ block.super }}
+<div style="margin: 10px 0 14px; padding: 10px 14px; border-radius: 6px; background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;">
+    <strong>راهنمای گردش‌کار رسمی:</strong>
+    ایجاد مستقیم درخواست اجاره در پنل استاندارد Django Admin غیرفعال است تا کنترل سهمیه (حداکثر ۳ درخواست معتبر)،
+    قفل‌گذاری تراکنشی و بررسی هم‌پوشانی تاریخ به‌صورت یکپارچه اجرا شوند. برای ثبت درخواست جدید از صفحه ناوگان سامانه
+    (<a href="/fleet/">/fleet/</a>) و برای بررسی یا ثبت بازگشت واقعی از پنل مدیریت قراردادها
+    (<a href="/rentals/manager/">/rentals/manager/</a>) یا اکشن‌های همین صفحه استفاده کنید.
+</div>
+{% endblock %}

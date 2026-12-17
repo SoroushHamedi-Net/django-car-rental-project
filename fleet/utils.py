@@ -2,6 +2,7 @@ from datetime import date
 from urllib.parse import urlencode
 from django.conf import settings
 from django.utils import timezone
+from core.jalali import format_jalali_date, format_toman_persian, to_persian_digits
 from .models import Car, CarBrand
 
 RECENTLY_VIEWED_LIMIT = 4
@@ -93,7 +94,7 @@ def get_recently_viewed_cars(session, exclude_pk=None):
 
     cars_by_id = {
         car.pk: car
-        for car in Car.objects.with_related().filter(pk__in=target_ids)
+        for car in Car.objects.with_related().with_effective_status().filter(pk__in=target_ids)
     }
     return [cars_by_id[pk] for pk in target_ids if pk in cars_by_id]
 
@@ -173,19 +174,21 @@ def get_last_search_summary(session):
         query_params['model_query'] = last_search['model_query']
 
     if last_search.get('capacity'):
-        parts.append(f"حداقل {last_search['capacity']} نفر")
+        parts.append(f"حداقل {to_persian_digits(last_search['capacity'])} نفر")
         query_params['capacity'] = last_search['capacity']
 
     if last_search.get('min_price'):
-        parts.append(f"کف قیمت: {last_search['min_price']} تومان")
+        parts.append(f"کف قیمت: {format_toman_persian(last_search['min_price'])} تومان")
         query_params['min_price'] = last_search['min_price']
 
     if last_search.get('max_price'):
-        parts.append(f"سقف قیمت: {last_search['max_price']} تومان")
+        parts.append(f"سقف قیمت: {format_toman_persian(last_search['max_price'])} تومان")
         query_params['max_price'] = last_search['max_price']
 
     if last_search.get('start_date') and last_search.get('end_date'):
-        parts.append(f"از {last_search['start_date']} تا {last_search['end_date']}")
+        j_start = format_jalali_date(last_search['start_date'])
+        j_end = format_jalali_date(last_search['end_date'])
+        parts.append(f"از {j_start} تا {j_end}")
         query_params['start_date'] = last_search['start_date']
         query_params['end_date'] = last_search['end_date']
 

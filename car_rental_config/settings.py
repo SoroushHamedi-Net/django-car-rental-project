@@ -149,23 +149,44 @@ MEDIA_ROOT = BASE_DIR / 'media'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
-# Email Configuration (Local Console Backend in DEBUG=True; optional SMTP via .env)
-EMAIL_BACKEND = config(
-    'EMAIL_BACKEND',
-    default='django.core.mail.backends.console.EmailBackend'
-    if DEBUG
-    else 'django.core.mail.backends.smtp.EmailBackend',
-)
-EMAIL_HOST = config('EMAIL_HOST', default='localhost')
+# Trusted Reverse Proxies (for safe X-Forwarded-For extraction)
+TRUSTED_PROXY_IPS = config('TRUSTED_PROXY_IPS', default='', cast=Csv())
+
+# Login Rate Limiting (per username+IP temporary lockout)
+LOGIN_MAX_ATTEMPTS = config('LOGIN_MAX_ATTEMPTS', default=5, cast=int)
+LOGIN_LOCKOUT_SECONDS = config('LOGIN_LOCKOUT_SECONDS', default=300, cast=int)
+
+# Cache (local in-memory cache suitable for single-process academic deployment)
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        'LOCATION': 'car-rental-default-cache',
+    }
+}
+
+# Email Configuration (Demonstration Console Backend when EMAIL_HOST is absent; Real SMTP when configured)
+EMAIL_HOST = config('EMAIL_HOST', default='').strip()
 EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
 EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
-DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@carrental.local')
+EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=5, cast=int)
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='noreply@rentino.local')
+EMAIL_BACKEND = config(
+    'EMAIL_BACKEND',
+    default=(
+        'django.core.mail.backends.smtp.EmailBackend'
+        if EMAIL_HOST
+        else 'django.core.mail.backends.console.EmailBackend'
+    ),
+)
 
-# Comprehensive Logging Configuration (Windows-safe UTF-8 with delay=True)
+# Comprehensive Logging Configuration (Windows-safe UTF-8 with rotation and delay=True)
 LOGS_DIR = BASE_DIR / 'logs'
 LOGS_DIR.mkdir(exist_ok=True)
+
+LOG_MAX_BYTES = 5 * 1024 * 1024  # 5 MB per file
+LOG_BACKUP_COUNT = 3
 
 LOGGING = {
     'version': 1,
@@ -181,40 +202,60 @@ LOGGING = {
             'style': '{',
         },
     },
+    'filters': {
+        'redact_sensitive': {
+            '()': 'core.utils.SensitivePathRedactionFilter',
+        },
+    },
     'handlers': {
         'console': {
             'class': 'logging.StreamHandler',
             'formatter': 'simple',
+            'filters': ['redact_sensitive'],
             'level': 'INFO',
         },
         'app_file': {
-            'class': 'logging.FileHandler',
+            'class': 'logging.handlers.RotatingFileHandler',
             'filename': str(LOGS_DIR / 'app.log'),
+            'maxBytes': LOG_MAX_BYTES,
+            'backupCount': LOG_BACKUP_COUNT,
             'encoding': 'utf-8',
             'delay': True,
             'formatter': 'verbose',
+            'filters': ['redact_sensitive'],
             'level': 'INFO',
         },
         'errors_file': {
-            'class': 'logging.FileHandler',
+            'class': 'logging.handlers.RotatingFileHandler',
             'filename': str(LOGS_DIR / 'errors.log'),
+            'maxBytes': LOG_MAX_BYTES,
+            'backupCount': LOG_BACKUP_COUNT,
             'encoding': 'utf-8',
             'delay': True,
             'formatter': 'verbose',
+            'filters': ['redact_sensitive'],
             'level': 'WARNING',
         },
         'security_file': {
-            'class': 'logging.FileHandler',
+            'class': 'logging.handlers.RotatingFileHandler',
             'filename': str(LOGS_DIR / 'security.log'),
+            'maxBytes': LOG_MAX_BYTES,
+            'backupCount': LOG_BACKUP_COUNT,
             'encoding': 'utf-8',
             'delay': True,
             'formatter': 'verbose',
+            'filters': ['redact_sensitive'],
             'level': 'INFO',
         },
     },
     'loggers': {
         'django': {
             'handlers': ['console', 'errors_file'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+        'django.server': {
+            'handlers': ['console', 'app_file', 'errors_file'],
             'level': 'INFO',
             'propagate': False,
         },

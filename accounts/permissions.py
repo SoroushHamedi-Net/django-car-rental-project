@@ -40,7 +40,7 @@ def _resolve_permissions(specs):
 def ensure_groups_and_permissions():
     """
     ایجاد و همگام‌سازی گروه‌های کاربری Managers و Customers با مجوزهای واقعی جنگو
-    به صورت کاملاً idempotent.
+    به صورت کاملاً idempotent (فقط هنگام migrate یا راه‌اندازی اولیه).
     """
     try:
         managers_group, _ = Group.objects.get_or_create(name=MANAGERS_GROUP_NAME)
@@ -58,14 +58,27 @@ def ensure_groups_and_permissions():
         return None, None
 
 
+def _get_or_init_groups():
+    """دریافت گروه‌های موجود بدون بازنویسی مجوزهای آن‌ها؛ تنها در نبود گروه ایجاد می‌شوند."""
+    try:
+        managers_group = Group.objects.filter(name=MANAGERS_GROUP_NAME).first()
+        customers_group = Group.objects.filter(name=CUSTOMERS_GROUP_NAME).first()
+        if managers_group is None or customers_group is None:
+            return ensure_groups_and_permissions()
+        return managers_group, customers_group
+    except (OperationalError, ProgrammingError):
+        return None, None
+
+
 def sync_user_groups(user):
     """
-    تخصیص خودکار گروه و مجوزهای متناظر بر اساس نقش کاربر (MANAGER یا CUSTOMER).
+    تخصیص خودکار عضویت گروه بر اساس نقش کاربر (MANAGER یا CUSTOMER)
+    بدون بازنویسی یا تنظیم مجدد مجوزهای گروه.
     """
     if user is None or not getattr(user, 'pk', None):
         return
 
-    managers_group, customers_group = ensure_groups_and_permissions()
+    managers_group, customers_group = _get_or_init_groups()
     if managers_group is None or customers_group is None:
         return
 

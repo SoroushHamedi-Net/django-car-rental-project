@@ -1,34 +1,71 @@
+{% if form_is_invalid %}
+    <div class="alert alert-danger rounded-3 small mb-3" role="alert">
+        <strong class="d-block mb-1">فیلترهای واردشده معتبر نیستند:</strong>
+        <ul class="mb-0 ps-3">
+            {% for field, errs in form.errors.items %}
+                {% for err in errs %}
+                    <li>{{ err }}</li>
+                {% endfor %}
+            {% endfor %}
+        </ul>
+    </div>
+{% endif %}
+
 {% if view_mode == 'list' %}
     <div class="d-flex flex-column gap-3">
         {% for car in cars %}
             {% include 'fleet/_car_list_item.html' %}
         {% empty %}
-            <div class="w-100 py-5 text-center">
-                <div class="card card-custom p-5">
-                    <i class="bi bi-search fs-1 text-muted mb-3"></i>
-                    <h5 class="fw-bold heading-navy">هیچ خودرویی با این مشخصات یافت نشد!</h5>
-                    <p class="text-muted small">لطفاً فیلترهای جستجو را تغییر دهید یا همه خودروها را مشاهده فرمایید.</p>
+            <div class="w-100 py-4 text-center">
+                <div class="card card-custom p-4">
+                    <i class="bi bi-search fs-2 text-muted mb-2" aria-hidden="true"></i>
+                    <h3 class="h5 fw-bold heading-navy">
+                        {% if form_is_invalid %}
+                            لطفاً خطاهای فیلتر را اصلاح کنید
+                        {% else %}
+                            هیچ خودرویی با این مشخصات یافت نشد
+                        {% endif %}
+                    </h3>
+                    <p class="text-muted small mb-3">
+                        {% if form_is_invalid %}
+                            تا اصلاح مقادیر نامعتبر، نتیجه جدیدی نمایش داده نمی‌شود.
+                        {% else %}
+                            فیلترهای جستجو را تغییر دهید یا همه خودروها را ببینید.
+                        {% endif %}
+                    </p>
                     <div>
-                        <a href="{% url 'fleet:car_list' %}?clear_search=1" class="btn btn-primary px-4">مشاهده تمام خودروها</a>
+                        <a href="{% url 'fleet:car_list' %}?clear_search=1" class="btn btn-primary btn-sm px-4">پاک کردن فیلترها</a>
                     </div>
                 </div>
             </div>
         {% endfor %}
     </div>
 {% else %}
-    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-3">
         {% for car in cars %}
             <div class="col">
                 {% include 'partials/_car_card.html' %}
             </div>
         {% empty %}
-            <div class="col-12 w-100 py-5 text-center">
-                <div class="card card-custom p-5">
-                    <i class="bi bi-search fs-1 text-muted mb-3"></i>
-                    <h5 class="fw-bold heading-navy">هیچ خودرویی با این مشخصات یافت نشد!</h5>
-                    <p class="text-muted small">لطفاً فیلترهای جستجو را تغییر دهید یا همه خودروها را مشاهده فرمایید.</p>
+            <div class="col-12 w-100 py-4 text-center">
+                <div class="card card-custom p-4">
+                    <i class="bi bi-search fs-2 text-muted mb-2" aria-hidden="true"></i>
+                    <h3 class="h5 fw-bold heading-navy">
+                        {% if form_is_invalid %}
+                            لطفاً خطاهای فیلتر را اصلاح کنید
+                        {% else %}
+                            هیچ خودرویی با این مشخصات یافت نشد
+                        {% endif %}
+                    </h3>
+                    <p class="text-muted small mb-3">
+                        {% if form_is_invalid %}
+                            تا اصلاح مقادیر نامعتبر، نتیجه جدیدی نمایش داده نمی‌شود.
+                        {% else %}
+                            فیلترهای جستجو را تغییر دهید یا همه خودروها را ببینید.
+                        {% endif %}
+                    </p>
                     <div>
-                        <a href="{% url 'fleet:car_list' %}?clear_search=1" class="btn btn-primary px-4">مشاهده تمام خودروها</a>
+                        <a href="{% url 'fleet:car_list' %}?clear_search=1" class="btn btn-primary btn-sm px-4">پاک کردن فیلترها</a>
                     </div>
                 </div>
             </div>

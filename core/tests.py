@@ -1,3 +1,4 @@
+import os
 from io import StringIO
 from unittest.mock import patch
 from django.contrib.auth.models import AnonymousUser
@@ -37,25 +38,90 @@ class CoreHomeAndSeedTests(TestCase):
 
     @override_settings(DEBUG=True)
     def test_seed_data_populates_consistent_gregorian_years_idempotently(self):
-        out = StringIO()
-        call_command('seed_data', stdout=out)
-        output_text = out.getvalue()
-        self.assertIn('SEED_ADMIN_PASSWORD', output_text)
-        self.assertIn('SEED_CUSTOMER_PASSWORD', output_text)
+        env_clean = {
+            k: v for k, v in os.environ.items()
+            if k not in ('SEED_ADMIN_PASSWORD', 'SEED_CUSTOMER_PASSWORD')
+        }
+        with patch.dict(os.environ, env_clean, clear=True):
+            out = StringIO()
+            call_command('seed_data', stdout=out)
+            output_text = out.getvalue()
+            self.assertIn('SEED_ADMIN_PASSWORD', output_text)
+            self.assertIn('SEED_CUSTOMER_PASSWORD', output_text)
 
-        first_count = Car.objects.count()
-        self.assertEqual(first_count, 10)
-        self.assertFalse(Car.objects.filter(year__lt=2000).exists())
+            first_count = Car.objects.count()
+            self.assertEqual(first_count, 20)
+            self.assertFalse(Car.objects.filter(year__lt=2000).exists())
+            for city in ('تبریز', 'تهران', 'مشهد', 'اصفهان', 'شیراز'):
+                self.assertEqual(Car.objects.filter(pickup_address__startswith=city).count(), 4)
+            self.assertEqual(Car.objects.filter(demo_image='').count(), 0)
+            for car in Car.objects.all():
+                self.assertTrue(car.display_image_url.startswith('/static/demo_cars/'))
 
-        # اجرای مجدد نباید رکورد تکراری بسازد
-        call_command('seed_data', stdout=out)
-        self.assertEqual(Car.objects.count(), first_count)
+            # اجرای مجدد نباید رکورد تکراری بسازد
+            call_command('seed_data', stdout=out)
+            self.assertEqual(Car.objects.count(), first_count)
+
+    @override_settings(DEBUG=True)
+    def test_seed_data_with_both_env_passwords_configured_never_prints_secrets(self):
+        admin_secret = 'TestSeedAdminPass!88'
+        cust_secret = 'TestSeedCustPass!88'
+        with patch.dict(
+            os.environ,
+            {'SEED_ADMIN_PASSWORD': admin_secret, 'SEED_CUSTOMER_PASSWORD': cust_secret},
+        ):
+            out = StringIO()
+            call_command('seed_data', stdout=out)
+            output_text = out.getvalue()
+            self.assertNotIn(admin_secret, output_text)
+            self.assertNotIn(cust_secret, output_text)
+            self.assertNotIn('SEED_ADMIN_PASSWORD', output_text)
+            self.assertNotIn('SEED_CUSTOMER_PASSWORD', output_text)
+
+        mgr = CustomUser.objects.get(username='manager1')
+        cust = CustomUser.objects.get(username='customer1')
+        self.assertTrue(mgr.check_password(admin_secret))
+        self.assertTrue(cust.check_password(cust_secret))
+
+    @override_settings(DEBUG=True)
+    def test_seed_data_with_partial_env_passwords_configured(self):
+        admin_secret = 'PartialAdminPass!77'
+        env_partial = {
+            k: v for k, v in os.environ.items()
+            if k not in ('SEED_ADMIN_PASSWORD', 'SEED_CUSTOMER_PASSWORD')
+        }
+        env_partial['SEED_ADMIN_PASSWORD'] = admin_secret
+        with patch.dict(os.environ, env_partial, clear=True):
+            out = StringIO()
+            call_command('seed_data', stdout=out)
+            output_text = out.getvalue()
+            self.assertNotIn(admin_secret, output_text)
+            self.assertNotIn('SEED_ADMIN_PASSWORD', output_text)
+            self.assertIn('SEED_CUSTOMER_PASSWORD', output_text)
+
+        cust_secret = 'PartialCustPass!77'
+        env_partial2 = {
+            k: v for k, v in os.environ.items()
+            if k not in ('SEED_ADMIN_PASSWORD', 'SEED_CUSTOMER_PASSWORD')
+        }
+        env_partial2['SEED_CUSTOMER_PASSWORD'] = cust_secret
+        with patch.dict(os.environ, env_partial2, clear=True):
+            out2 = StringIO()
+            call_command('seed_data', stdout=out2)
+            output_text2 = out2.getvalue()
+            self.assertNotIn(cust_secret, output_text2)
+            self.assertNotIn('SEED_CUSTOMER_PASSWORD', output_text2)
 
     @override_settings(DEBUG=False)
     def test_seed_data_allows_execution_with_force_flag(self):
-        out = StringIO()
-        call_command('seed_data', force=True, stdout=out)
-        self.assertEqual(Car.objects.count(), 10)
+        env_clean = {
+            k: v for k, v in os.environ.items()
+            if k not in ('SEED_ADMIN_PASSWORD', 'SEED_CUSTOMER_PASSWORD')
+        }
+        with patch.dict(os.environ, env_clean, clear=True):
+            out = StringIO()
+            call_command('seed_data', force=True, stdout=out)
+            self.assertEqual(Car.objects.count(), 20)
 
 
 class CorePhase3ManagerCookiesLoggingTests(TestCase):
@@ -70,18 +136,29 @@ class CorePhase3ManagerCookiesLoggingTests(TestCase):
         NotificationLog.objects.create(
             recipient=self.user,
             channel='SMS',
+            status='SIMULATED',
             subject='OTP',
-            message='کد تایید: 1234',
+            message='شبیه‌سازی پیامک (بدون کد خام)',
+            is_sent=False,
+        )
+        NotificationLog.objects.create(
+            recipient=self.user,
+            channel='EMAIL',
+            status='SENT',
+            subject='Sent Email',
+            message='متن ایمیل ارسالی',
             is_sent=True,
         )
         NotificationLog.objects.create(
             recipient=self.user,
             channel='EMAIL',
+            status='FAILED',
             subject='Failed Email',
             message='متن ایمیل',
             is_sent=False,
         )
         self.assertEqual(NotificationLog.objects.sent().count(), 1)
+        self.assertEqual(NotificationLog.objects.simulated().count(), 1)
         self.assertEqual(NotificationLog.objects.failed().count(), 1)
         self.assertEqual(NotificationLog.objects.by_channel('SMS').count(), 1)
         self.assertEqual(NotificationLog.objects.for_user(self.user).recent(limit=1).count(), 1)

@@ -1,58 +1,54 @@
 {% extends 'base.html' %}
-{% load static %}
+{% load format_extras %}
 
 {% block title %}صفحه اصلی{% endblock %}
 
 {% block content %}
-<!-- Executive Midnight Navy Hero Section with Floating Search Bar -->
+<!-- Compact Hero Section with Immediate Search Access -->
 <section class="hero-banner">
     <div class="container">
-        <div class="text-center mx-auto mb-4" style="max-width: 780px;">
-            <span class="hero-badge-trust mb-3">
-                <i class="bi bi-shield-check"></i> رزرواسیون مطمئن ناوگان خودرو با قیمت‌گذاری شفاف
-            </span>
-            <h1 class="display-5 fw-bold mb-3 text-white lh-base">
-                اجاره خودروی مطمئن، سریع و شفاف برای هر مسیر
+        <div class="text-center mx-auto mb-3" style="max-width: 720px;">
+            <h1 class="hero-title mb-2">
+                رنتینو — اجاره خودرو با نرخ شفاف و رزرو آنلاین
             </h1>
-            <p class="lead mb-0 mx-auto" style="color: #CBD5E1; font-size: 1.05rem; max-width: 650px;">
-                مقایسه فوری ناوگان، بررسی آزاد بودن خودرو در تاریخ دلخواه و ثبت درخواست آنلاین با تأیید سریع و بدون هزینه پنهان
+            <p class="mb-0 mx-auto small" style="color: #E2E8F0; max-width: 600px;">
+                جستجو بر اساس برند، مدل، ظرفیت و محدوده قیمت؛ بررسی بازه خالی در تقویم شمسی، ثبت درخواست و پیگیری تصمیم مدیر.
             </p>
         </div>
 
-        <!-- Floating White Search Card -->
-        <div class="hero-search-card p-3 p-md-4 mx-auto" style="max-width: 1080px;">
-            <form method="get" action="{% url 'fleet:car_list' %}" class="row g-3 align-items-end">
+        <!-- Floating Search Card -->
+        <div class="hero-search-card p-3 mx-auto" style="max-width: 1080px;">
+            <form method="get" action="{% url 'fleet:car_list' %}" class="row g-2 align-items-end">
                 <div class="col-lg-2 col-md-4 col-6">
-                    <label class="form-label small fw-bold mb-1">برند خودرو</label>
+                    <label for="{{ search_form.brand.id_for_label }}" class="form-label small fw-bold mb-1">برند خودرو</label>
                     {{ search_form.brand }}
                 </div>
                 <div class="col-lg-2 col-md-4 col-6">
-                    <label class="form-label small fw-bold mb-1">نام یا مدل</label>
+                    <label for="{{ search_form.model_query.id_for_label }}" class="form-label small fw-bold mb-1">نام یا مدل</label>
                     {{ search_form.model_query }}
                 </div>
                 <div class="col-lg-2 col-md-4 col-6">
-                    <label class="form-label small fw-bold mb-1">حداقل ظرفیت</label>
+                    <label for="{{ search_form.capacity.id_for_label }}" class="form-label small fw-bold mb-1">حداقل ظرفیت</label>
                     {{ search_form.capacity }}
                 </div>
                 <div class="col-lg-2 col-md-4 col-6">
-                    <label class="form-label small fw-bold mb-1">حداکثر قیمت (تومان)</label>
+                    <label for="{{ search_form.max_price.id_for_label }}" class="form-label small fw-bold mb-1">حداکثر قیمت (تومان)</label>
                     {{ search_form.max_price }}
                 </div>
                 <div class="col-lg-2 col-md-4 col-6">
-                    <label class="form-label small fw-bold mb-1">تاریخ تحویل</label>
+                    <label for="{{ search_form.start_date.id_for_label }}" class="form-label small fw-bold mb-1">شروع (شمسی)</label>
                     {{ search_form.start_date }}
                 </div>
                 <div class="col-lg-2 col-md-4 col-6">
-                    <label class="form-label small fw-bold mb-1">تاریخ عودت</label>
+                    <label for="{{ search_form.end_date.id_for_label }}" class="form-label small fw-bold mb-1">پایان (شمسی)</label>
                     {{ search_form.end_date }}
                 </div>
-                <div class="col-12 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 pt-2 border-top">
-                    <div class="small text-muted d-flex align-items-center gap-2">
-                        <i class="bi bi-check-circle-fill text-emerald"></i>
-                        <span>جستجوی لحظه‌ای بین خودروهای آماده تحویل و بدون تداخل رزرو</span>
+                <div class="col-12 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 pt-2 border-top mt-2">
+                    <div class="small text-muted">
+                        مبنای نرخ‌گذاری روزانه بر حسب تومان و تاریخ‌ها بر مبنای تقویم شمسی است.
                     </div>
-                    <button type="submit" class="btn btn-primary px-4 py-2 fw-bold shadow-sm text-nowrap">
-                        <i class="bi bi-search me-1"></i> جستجوی خودرو
+                    <button type="submit" class="btn btn-primary px-4 py-2 fw-bold text-nowrap">
+                        <i class="bi bi-search me-1" aria-hidden="true"></i> جستجوی خودرو
                     </button>
                 </div>
             </form>
@@ -60,146 +56,71 @@
     </div>
 </section>
 
-<!-- 3-Column Trust Strip -->
-<section class="container mt-4 mb-5">
-    <div class="trust-strip-card p-3 p-md-4">
-        <div class="row g-3 align-items-center">
-            <div class="col-md-4">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="trust-icon-emerald">
-                        <i class="bi bi-calendar2-check fs-4"></i>
-                    </div>
-                    <div>
-                        <h6 class="fw-bold mb-1 heading-navy">لغو رایگان پیش از شروع قرارداد</h6>
-                        <p class="text-muted small mb-0">امکان انصراف آنلاین پیش از تاریخ تحویل خودرو</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="trust-icon-royal">
-                        <i class="bi bi-receipt-cutoff fs-4"></i>
-                    </div>
-                    <div>
-                        <h6 class="fw-bold mb-1 heading-navy">شفافیت کامل قیمت بدون هزینه پنهان</h6>
-                        <p class="text-muted small mb-0">ثبت قطعی نرخ روزانه در لحظه ثبت درخواست</p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-4">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="trust-icon-emerald">
-                        <i class="bi bi-geo-alt fs-4"></i>
-                    </div>
-                    <div>
-                        <h6 class="fw-bold mb-1 heading-navy">تأیید سریع و تحویل در محل</h6>
-                        <p class="text-muted small mb-0">مشاهده موقعیت دقیق تحویل روی نقشه تعاملی</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-<!-- Key Fleet KPIs -->
-<section class="container mb-5">
-    <div class="row g-3 text-center">
-        <div class="col-md-3 col-6">
-            <div class="card-custom p-3 p-md-4">
-                <i class="bi bi-car-front fs-2 text-royal mb-2 d-block"></i>
-                <h3 class="fw-bold mb-1 heading-navy tabular-nums">{{ total_cars_count }}+</h3>
-                <p class="text-muted small mb-0">تعداد کل خودروها</p>
-            </div>
-        </div>
-        <div class="col-md-3 col-6">
-            <div class="card-custom p-3 p-md-4">
-                <i class="bi bi-check2-circle fs-2 text-emerald mb-2 d-block"></i>
-                <h3 class="fw-bold mb-1 heading-navy tabular-nums">{{ available_cars_count }}</h3>
-                <p class="text-muted small mb-0">خودروهای آماده تحویل</p>
-            </div>
-        </div>
-        <div class="col-md-3 col-6">
-            <div class="card-custom p-3 p-md-4">
-                <i class="bi bi-shield-check fs-2 text-royal mb-2 d-block"></i>
-                <h3 class="fw-bold mb-1 heading-navy tabular-nums">{{ total_rentals_count }}+</h3>
-                <p class="text-muted small mb-0">قراردادهای ثبت‌شده</p>
-            </div>
-        </div>
-        <div class="col-md-3 col-6">
-            <div class="card-custom p-3 p-md-4">
-                <i class="bi bi-award fs-2 text-emerald mb-2 d-block"></i>
-                <h3 class="fw-bold mb-1 heading-navy tabular-nums">۱۰۰٪</h3>
-                <p class="text-muted small mb-0">تضمین سلامت فنی</p>
-            </div>
-        </div>
+<!-- Concise System Summary Strip (Verified Metrics Only) -->
+<section class="container mt-3 mb-4" aria-label="خلاصه ناوگان">
+    <div class="d-flex flex-wrap justify-content-center gap-3 gap-md-5 py-2 border-bottom small text-muted">
+        <span><strong class="text-heading tabular-nums">{{ total_cars_count|fa_digits }}</strong> خودرو در ناوگان</span>
+        <span><strong class="text-emerald tabular-nums">{{ available_cars_count|fa_digits }}</strong> آماده تحویل امروز</span>
+        <span><strong class="text-royal tabular-nums">{{ total_rentals_count|fa_digits }}</strong> قرارداد ثبت‌شده</span>
+        <span><i class="bi bi-check2 text-emerald me-1" aria-hidden="true"></i>لغو پیش از روز شروع</span>
+        <span><i class="bi bi-geo-alt text-royal me-1" aria-hidden="true"></i>موقعیت تحویل روی نقشه</span>
     </div>
 </section>
 
 <!-- Featured Available Cars Section -->
-<section class="container mb-5">
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3 mb-4">
+<section class="container mb-4">
+    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2 mb-3">
         <div>
-            <h3 class="fw-bold mb-1 heading-navy">خودروهای منتخب و آماده تحویل</h3>
-            <p class="text-muted mb-0">محبوب‌ترین خودروهای ناوگان با امکان رزرو آنلاین و نرخ شفاف</p>
+            <h2 class="h4 fw-bold mb-0 heading-navy">خودروهای آماده تحویل امروز</h2>
+            <p class="text-muted small mb-0">نمایش بر اساس وضعیت مؤثر امروز و نبود رزرو یا درخواست معلق هم‌پوشان برای تحویل امروز</p>
         </div>
-        <a href="{% url 'fleet:car_list' %}" class="btn btn-outline-primary px-4">
-            مشاهده همه ناوگان <i class="bi bi-arrow-left ms-1"></i>
+        <a href="{% url 'fleet:car_list' %}" class="btn btn-outline-primary btn-sm px-3">
+            مشاهده همه ناوگان <i class="bi bi-arrow-left ms-1" aria-hidden="true"></i>
         </a>
     </div>
 
-    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-3">
         {% for car in featured_cars %}
             <div class="col">
                 {% include 'partials/_car_card.html' %}
             </div>
         {% empty %}
-            <div class="col-12 text-center py-5">
-                <div class="card-custom p-5">
-                    <i class="bi bi-info-circle fs-1 text-muted"></i>
-                    <p class="mt-3 text-muted mb-0">در حال حاضر خودرویی ثبت نشده است.</p>
+            <div class="col-12 text-center py-4">
+                <div class="card-custom p-4">
+                    <p class="text-muted mb-0">در حال حاضر خودروی آماده تحویلی ثبت نشده است.</p>
                 </div>
             </div>
         {% endfor %}
     </div>
+    <p class="text-muted small mt-3 mb-0">
+        تصاویر خودروها صرفاً جهت نمایش نمونه هستند و ممکن است از نظر رنگ، تیپ یا جزئیات ظاهری با خودروی ثبت‌شده تفاوت داشته باشند.
+    </p>
 </section>
 
-<!-- Brand Showcase -->
-<section class="container mb-5">
-    <div class="card-custom p-4 p-md-5">
-        <div class="text-center mb-4">
-            <h4 class="fw-bold heading-navy mb-1">برندهای برتر موجود در سامانه</h4>
-            <p class="text-muted small mb-0">تنوع خودروهای اقتصادی، سدان‌های تشریفاتی و شاسی‌بلند</p>
-        </div>
-        <div class="row row-cols-2 row-cols-md-4 g-3 text-center">
-            {% for brand in brands %}
-                <div class="col">
-                    <a href="{% url 'fleet:car_list' %}?brand={{ brand.pk }}" class="d-block p-3 brand-tile text-decoration-none">
-                        <i class="bi bi-tag-fill text-royal fs-4 d-block mb-1"></i>
-                        <span class="fw-bold text-dark d-block">{{ brand.name }}</span>
-                        {% if brand.country %}
-                            <div class="small text-muted mt-1">{{ brand.country }}</div>
-                        {% endif %}
-                    </a>
-                </div>
-            {% empty %}
-                <div class="col-12 text-muted">برندی ثبت نشده است.</div>
-            {% endfor %}
-        </div>
+<!-- Compact Brand Links -->
+{% if brands %}
+<section class="container mb-4">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+        <h2 class="h5 fw-bold heading-navy mb-0">جستجو بر اساس برند</h2>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        {% for brand in brands %}
+            <a href="{% url 'fleet:car_list' %}?brand={{ brand.pk }}" class="btn btn-slate btn-sm d-inline-flex align-items-center gap-2">
+                <span class="fw-bold">{{ brand.name }}</span>
+                <span class="badge bg-royal-tint rounded-pill tabular-nums">{{ brand.available_car_count|fa_digits }}</span>
+            </a>
+        {% endfor %}
     </div>
 </section>
+{% endif %}
 
 {% if recently_viewed_cars %}
 <!-- Recently Viewed Cars (Session Persistence) -->
-<section class="container mb-5" id="recently-viewed-section">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-        <div>
-            <h4 class="fw-bold mb-1 heading-navy">
-                <i class="bi bi-clock-history text-royal me-1"></i> خودروهای اخیراً مشاهده‌شده
-            </h4>
-            <p class="text-muted small mb-0">آخرین خودروهایی که در این نشست بررسی کرده‌اید</p>
-        </div>
-    </div>
-    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-4">
+<section class="container mb-4" id="recently-viewed-section">
+    <h2 class="h5 fw-bold mb-3 heading-navy">
+        <i class="bi bi-clock-history text-royal me-1" aria-hidden="true"></i> خودروهای اخیراً مشاهده‌شده
+    </h2>
+    <div class="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-3">
         {% for car in recently_viewed_cars %}
             <div class="col">
                 {% include 'partials/_car_card.html' %}

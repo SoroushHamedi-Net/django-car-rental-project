@@ -1,9 +1,15 @@
 {% if kind == 'contract' %}
-    <span class="badge badge-contract-{{ status|lower }} px-3 py-1 rounded-pill">
-        {{ label }}
-    </span>
+    {% if status == 'PENDING' and is_expired %}
+        <span class="badge badge-status-expired px-2 py-1 rounded-pill">
+            <i class="bi bi-clock-history me-1" aria-hidden="true"></i>{{ label }} (منقضی‌شده)
+        </span>
+    {% else %}
+        <span class="badge badge-contract-{{ status|lower }} px-2 py-1 rounded-pill">
+            {% if status == 'APPROVED' %}<i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>{% elif status == 'PENDING' %}<i class="bi bi-hourglass-split me-1" aria-hidden="true"></i>{% elif status == 'REJECTED' %}<i class="bi bi-x-circle-fill me-1" aria-hidden="true"></i>{% elif status == 'CANCELLED' %}<i class="bi bi-slash-circle me-1" aria-hidden="true"></i>{% elif status == 'COMPLETED' %}<i class="bi bi-flag-fill me-1" aria-hidden="true"></i>{% endif %}{{ label }}
+        </span>
+    {% endif %}
 {% else %}
-    <span class="badge badge-status-{{ status|lower }} px-3 py-1 rounded-pill {{ extra_classes|default:'' }}">
-        {{ label }}
+    <span class="badge badge-status-{{ status|lower }} px-2 py-1 rounded-pill {{ extra_classes|default:'' }}">
+        {% if status == 'AVAILABLE' %}<i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>{% elif status == 'MAINTENANCE' %}<i class="bi bi-tools me-1" aria-hidden="true"></i>{% elif status == 'RENTED' %}<i class="bi bi-calendar-event-fill me-1" aria-hidden="true"></i>{% endif %}{{ label }}
     </span>
 {% endif %}

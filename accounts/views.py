@@ -1,7 +1,9 @@
+import hashlib
 import logging
 import secrets
 from decimal import Decimal
 from django.conf import settings
+from django.core.cache import cache
 from django.shortcuts import render, redirect
 from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
@@ -26,19 +28,39 @@ from core.utils import get_client_ip
 from fleet.models import Car
 from fleet.utils import get_recently_viewed_cars
 from .forms import ProfileUpdateForm, SmsOtpVerifyForm, UserLoginForm, UserRegistrationForm
-from .models import MAX_OTP_ATTEMPTS, CustomUser, VerificationToken
+from .models import MAX_OTP_ATTEMPTS, CustomUser, VerificationToken, hash_verification_token
 from rentals.models import RentalContract
+from rentals.services import get_fleet_overdue_return_conflicts
 
 logger = logging.getLogger(__name__)
 security_logger = logging.getLogger('car_rental.security')
 
 
+def _is_safe_next_url(request, next_url):
+    return bool(
+        next_url
+        and url_has_allowed_host_and_scheme(
+            next_url,
+            allowed_hosts={request.get_host()},
+            require_https=request.is_secure(),
+        )
+    )
+
+
+def _login_throttle_key(username, ip):
+    raw = f'{(username or "").strip().lower()}|{ip or "unknown"}'
+    digest = hashlib.sha256(raw.encode('utf-8')).hexdigest()
+    return f'login_fail:{digest}'
+
+
 def register_view(request):
     """
-    نمای ثبت‌نام کاربر جدید (مشتری).
+    نمای ثبت‌نام کاربر جدید (مشتری) با پشتیبانی از بازگشت امن به صفحه مبدأ (next).
     """
     if request.user.is_authenticated:
         return redirect('core:home')
+
+    next_url = request.POST.get('next') or request.GET.get('next') or ''
 
     if request.method == 'POST':
         form = UserRegistrationForm(request.POST)
@@ -50,7 +72,7 @@ def register_view(request):
             set_local_demo_notice(
                 request,
                 title='حالت تست محلی — لینک تأیید ایمیل',
-                message='ایمیل تأیید در محیط محلی صادر و در گزارش اعلان‌ها ثبت شد. برای تأیید فوری کلیک کنید:',
+                message='پیوند تأیید فقط در محیط توسعه نمایش داده می‌شود (ایمیل واقعی ارسال نشده اگر console فعال باشد).',
                 link_url=verify_url,
                 link_label='تأیید ایمیل کاربری',
             )
@@ -58,8 +80,10 @@ def register_view(request):
             security_logger.info(f'User registration and auto-login | username={user.username} | ip={ip}')
             messages.success(
                 request,
-                f'خوش آمدید {user.get_full_name() or user.username}! حساب کاربری شما ایجاد و لینک تأیید ایمیل ارسال شد.'
+                f'خوش آمدید {user.get_full_name() or user.username}! حساب کاربری شما ایجاد و درخواست تأیید ایمیل ثبت شد.'
             )
+            if _is_safe_next_url(request, next_url):
+                return redirect(next_url)
             return redirect('core:home')
         else:
             logger.warning(
@@ -69,21 +93,42 @@ def register_view(request):
     else:
         form = UserRegistrationForm()
 
-    return render(request, 'accounts/register.html', {'form': form})
+    return render(request, 'accounts/register.html', {'form': form, 'next': next_url})
 
 
 def login_view(request):
     """
-    نمای ورود به سامانه با پشتیبانی امن از بازگشت به صفحه قبلی (next) و گزینه مرا به خاطر بسپار.
+    نمای ورود به سامانه با پشتیبانی امن از next، گزینه remember_me و محدودیت موقت تلاش ناموفق.
     """
     if request.user.is_authenticated:
         return redirect('core:home')
 
     next_url = request.POST.get('next') or request.GET.get('next') or ''
+    max_attempts = getattr(settings, 'LOGIN_MAX_ATTEMPTS', 5)
+    lockout_seconds = getattr(settings, 'LOGIN_LOCKOUT_SECONDS', 300)
 
     if request.method == 'POST':
+        attempted_username = (request.POST.get('username') or '').strip()
+        ip = get_client_ip(request)
+        throttle_key = _login_throttle_key(attempted_username, ip)
+        state = cache.get(throttle_key) or {'count': 0, 'blocked_until': None}
+        now_ts = timezone.now().timestamp()
+
+        if state.get('blocked_until') and state['blocked_until'] > now_ts:
+            remaining = max(1, int(state['blocked_until'] - now_ts))
+            security_logger.warning(
+                f'Login throttled | username={attempted_username} | ip={ip} | remaining={remaining}s'
+            )
+            form = UserLoginForm(request)
+            messages.error(
+                request,
+                f'تعداد تلاش‌های ناموفق ورود بیش از حد مجاز است. لطفاً {remaining} ثانیه دیگر مجدداً تلاش کنید.'
+            )
+            return render(request, 'accounts/login.html', {'form': form, 'next': next_url}, status=429)
+
         form = UserLoginForm(request, data=request.POST)
         if form.is_valid():
+            cache.delete(throttle_key)
             user = form.get_user()
             login(request, user)
             remember_me = bool(form.cleaned_data.get('remember_me'))
@@ -92,23 +137,28 @@ def login_view(request):
             else:
                 request.session.set_expiry(0)
 
-            ip = get_client_ip(request)
             logger.info(f'User logged in | username={user.username} | remember_me={remember_me}')
             security_logger.info(
                 f'Login success | username={user.username} | role={user.role} '
                 f'| remember_me={remember_me} | ip={ip}'
             )
             messages.success(request, f'{user.get_full_name() or user.username} گرامی، با موفقیت وارد شدید.')
-            if next_url and url_has_allowed_host_and_scheme(
-                next_url,
-                allowed_hosts={request.get_host()},
-                require_https=request.is_secure(),
-            ):
+            if _is_safe_next_url(request, next_url):
                 return redirect(next_url)
             return redirect('core:home')
         else:
-            attempted_username = request.POST.get('username', 'unknown')
-            logger.warning(f'Invalid login form submission | username={attempted_username} | ip={get_client_ip(request)}')
+            count = int(state.get('count', 0)) + 1
+            blocked_until = now_ts + lockout_seconds if count >= max_attempts else None
+            cache.set(throttle_key, {'count': count, 'blocked_until': blocked_until}, timeout=lockout_seconds)
+            logger.warning(
+                f'Invalid login form submission | username={attempted_username or "unknown"} | ip={ip} | attempts={count}'
+            )
+            if blocked_until is not None:
+                messages.error(
+                    request,
+                    f'به دلیل {max_attempts} تلاش ناموفق پیاپی، ورود برای این حساب موقتاً به مدت {lockout_seconds} ثانیه محدود شد.'
+                )
+                return render(request, 'accounts/login.html', {'form': form, 'next': next_url}, status=429)
             messages.error(request, 'نام کاربری یا رمز عبور اشتباه است.')
     else:
         form = UserLoginForm()
@@ -165,12 +215,13 @@ def profile_view(request):
 
 def verify_email_view(request, token):
     """
-    تأیید آدرس ایمیل کاربر از طریق توکن یک‌بارمصرف و زمان‌دار.
+    تأیید آدرس ایمیل کاربر از طریق توکن هش‌شده یک‌بارمصرف، زمان‌دار و متصل به نشانی صدور.
     """
+    token_hash = hash_verification_token('EMAIL', token)
     token_obj = (
         VerificationToken.objects.select_related('user')
         .by_type('EMAIL')
-        .filter(token=token)
+        .filter(token=token_hash)
         .first()
     )
     fallback_redirect = 'accounts:profile' if request.user.is_authenticated else 'accounts:login'
@@ -184,20 +235,32 @@ def verify_email_view(request, token):
         return redirect(fallback_redirect)
 
     with transaction.atomic():
-        locked_token = VerificationToken.objects.select_for_update().select_related('user').get(pk=token_obj.pk)
+        # ترتیب قفل ثابت سراسری: CustomUser -> VerificationToken جهت جلوگیری از deadlock
+        locked_user = CustomUser.objects.select_for_update().get(pk=token_obj.user_id)
+        locked_token = VerificationToken.objects.select_for_update(of=('self',)).get(pk=token_obj.pk)
+        current_email = (locked_user.email or '').strip().lower()
+
         if not locked_token.is_valid():
             messages.error(request, 'این پیوند تأیید قبلاً استفاده شده یا منقضی گردیده است.')
             return redirect(fallback_redirect)
 
+        if locked_token.target_value and locked_token.target_value != current_email:
+            locked_token.is_used = True
+            locked_token.save(update_fields=['is_used'])
+            security_logger.warning(
+                f'Email verification token destination mismatch | user={locked_user.username} | ip={get_client_ip(request)}'
+            )
+            messages.error(request, 'این پیوند متعلق به نشانی ایمیل قبلی است و با ایمیل فعلی مطابقت ندارد. لطفاً پیوند جدید دریافت کنید.')
+            return redirect(fallback_redirect)
+
         locked_token.is_used = True
         locked_token.save(update_fields=['is_used'])
-        VerificationToken.objects.for_user(locked_token.user).by_type('EMAIL').filter(is_used=False).update(is_used=True)
+        VerificationToken.objects.for_user(locked_user).by_type('EMAIL').filter(is_used=False).update(is_used=True)
 
-        user = locked_token.user
-        user.is_email_verified = True
-        user.save(update_fields=['is_email_verified'])
+        locked_user.is_email_verified = True
+        locked_user.save(update_fields=['is_email_verified'])
 
-    logger.info(f'Email verified successfully | user={user.username}')
+    logger.info(f'Email verified successfully | user={locked_user.username}')
     messages.success(request, 'آدرس ایمیل شما با موفقیت تأیید شد.')
     return redirect(fallback_redirect)
 
@@ -209,15 +272,7 @@ def resend_email_verification_view(request):
     ارسال مجدد ایمیل تأیید با محدودیت زمانی جهت جلوگیری از سوءاستفاده (Rate Limit).
     """
     next_url = request.POST.get('next', '')
-    safe_redirect = (
-        next_url
-        if next_url and url_has_allowed_host_and_scheme(
-            next_url,
-            allowed_hosts={request.get_host()},
-            require_https=request.is_secure(),
-        )
-        else 'accounts:profile'
-    )
+    safe_redirect = next_url if _is_safe_next_url(request, next_url) else 'accounts:profile'
 
     if request.user.is_email_verified:
         messages.info(request, 'ایمیل شما قبلاً تأیید شده است.')
@@ -244,28 +299,31 @@ def resend_email_verification_view(request):
     set_local_demo_notice(
         request,
         title='حالت تست محلی — لینک تأیید ایمیل',
-        message='ایمیل تأیید جدید صادر و در گزارش اعلان‌ها ثبت شد. برای تأیید فوری کلیک کنید:',
+        message='پیوند تأیید فقط در محیط توسعه نمایش داده می‌شود.',
         link_url=verify_url,
         link_label='تأیید ایمیل کاربری',
     )
     logger.info(f'Email verification resent | user={request.user.username}')
-    messages.success(request, 'پیوند جدید تأیید ایمیل برای شما ارسال شد.')
+    messages.success(request, 'درخواست جدید تأیید ایمیل ثبت شد.')
     return redirect(safe_redirect)
 
 
 @login_required
 def verify_sms_view(request):
     """
-    نمای ارسال و بررسی کد تأیید پیامکی ۶ رقمی (OTP) با محدودیت خطا و پشتیبانی از ارقام فارسی/عربی.
+    نمای ارسال و بررسی کد تأیید پیامکی ۶ رقمی (OTP — شبیه‌سازی محلی در توسعه).
+    کد خام هرگز از دیتابیس خوانده نمی‌شود و فقط هش کلیددار آن مقایسه می‌گردد.
     """
     if request.user.is_phone_verified:
         messages.info(request, 'شماره همراه شما قبلاً تأیید شده است.')
         return redirect('accounts:profile')
 
+    current_phone = (request.user.phone_number or '').strip()
     active_token = (
         VerificationToken.objects.for_user(request.user)
         .by_type('SMS')
         .valid()
+        .filter(target_value=current_phone)
         .order_by('-created_at')
         .first()
     )
@@ -274,74 +332,106 @@ def verify_sms_view(request):
     if request.method == 'POST':
         action = request.POST.get('action', 'verify')
         if action == 'send':
-            latest_sms = (
-                VerificationToken.objects.for_user(request.user)
-                .by_type('SMS')
-                .order_by('-created_at')
-                .first()
-            )
-            if latest_sms:
-                elapsed = (timezone.now() - latest_sms.created_at).total_seconds()
-                if elapsed < VERIFICATION_RESEND_COOLDOWN_SECONDS and latest_sms.is_valid():
-                    remaining = max(1, int(VERIFICATION_RESEND_COOLDOWN_SECONDS - elapsed))
-                    messages.warning(
-                        request,
-                        f'کد قبلی هنوز معتبر است. برای دریافت کد جدید {remaining} ثانیه صبر کنید.'
-                    )
-                    return redirect('accounts:verify_sms')
+            with transaction.atomic():
+                locked_user = CustomUser.objects.select_for_update().get(pk=request.user.pk)
+                if locked_user.is_phone_verified:
+                    messages.info(request, 'شماره همراه شما قبلاً تأیید شده است.')
+                    return redirect('accounts:profile')
+                current_phone = (locked_user.phone_number or '').strip()
+                latest_sms = (
+                    VerificationToken.objects.for_user(locked_user)
+                    .by_type('SMS')
+                    .order_by('-created_at')
+                    .first()
+                )
+                if latest_sms:
+                    elapsed = (timezone.now() - latest_sms.created_at).total_seconds()
+                    if elapsed < VERIFICATION_RESEND_COOLDOWN_SECONDS and latest_sms.is_valid() and latest_sms.target_value == current_phone:
+                        remaining = max(1, int(VERIFICATION_RESEND_COOLDOWN_SECONDS - elapsed))
+                        messages.warning(
+                            request,
+                            f'کد قبلی هنوز معتبر است. برای دریافت کد جدید {remaining} ثانیه صبر کنید.'
+                        )
+                        return redirect('accounts:verify_sms')
 
-            active_token = issue_sms_otp(request.user)
+                active_token, raw_otp = issue_sms_otp(locked_user)
+            if settings.DEBUG:
+                request.session['local_demo_sms_code'] = raw_otp
             set_local_demo_notice(
                 request,
-                title='حالت تست محلی — کد تأیید پیامکی (OTP)',
-                message=f'پیامک حاوی کد ۶ رقمی به شماره {request.user.phone_number} ارسال و در سیستم ثبت شد.',
-                code=active_token.token,
+                title='حالت تست محلی — کد تأیید پیامکی (شبیه‌سازی)',
+                message='پیامک واقعی ارسال نشده است؛ این کد فقط برای آزمایش در حالت DEBUG=True نمایش داده می‌شود.',
+                code=raw_otp,
             )
-            logger.info(f'SMS OTP issued | user={request.user.username}')
-            messages.success(request, f'کد تأیید ۶ رقمی به شماره {request.user.phone_number} ارسال شد.')
+            logger.info(f'SMS OTP issued (simulated) | user={request.user.username}')
+            messages.success(request, 'کد تأیید ۶ رقمی صادر شد (در محیط توسعه شبیه‌سازی می‌شود).')
             return redirect('accounts:verify_sms')
 
         form = SmsOtpVerifyForm(request.POST)
         if form.is_valid():
             entered_otp = form.cleaned_data['otp_code']
-            if not active_token or not active_token.is_valid():
-                security_logger.warning(
-                    f'SMS OTP verification failed (no active token) | user={request.user.username} '
-                    f'| ip={get_client_ip(request)}'
+            entered_hash = hash_verification_token('SMS', entered_otp)
+            with transaction.atomic():
+                # ترتیب قفل ثابت: CustomUser -> VerificationToken
+                locked_user = CustomUser.objects.select_for_update().get(pk=request.user.pk)
+                locked_phone = (locked_user.phone_number or '').strip()
+                locked_token = (
+                    VerificationToken.objects.for_user(locked_user)
+                    .by_type('SMS')
+                    .valid()
+                    .filter(target_value=locked_phone)
+                    .select_for_update()
+                    .order_by('-created_at')
+                    .first()
                 )
-                messages.error(request, 'کد تأیید فعالی یافت نشد یا منقضی شده است. لطفاً کد جدید دریافت کنید.')
-            elif secrets.compare_digest(active_token.token, entered_otp):
-                with transaction.atomic():
-                    active_token.is_used = True
-                    active_token.save(update_fields=['is_used'])
-                    request.user.is_phone_verified = True
-                    request.user.save(update_fields=['is_phone_verified'])
-                logger.info(f'Phone verified via SMS OTP | user={request.user.username}')
-                messages.success(request, 'شماره همراه شما با موفقیت تأیید شد.')
-                return redirect('accounts:profile')
-            else:
-                active_token.register_failed_attempt()
-                remaining_attempts = max(0, MAX_OTP_ATTEMPTS - active_token.failed_attempts)
-                security_logger.warning(
-                    f'Invalid SMS OTP entered | user={request.user.username} '
-                    f'| failed_attempts={active_token.failed_attempts} | ip={get_client_ip(request)}'
-                )
-                if remaining_attempts == 0:
-                    messages.error(
-                        request,
-                        'به دلیل ورود مکرر کد اشتباه، این کد باطل شد. لطفاً درخواست کد جدید بدهید.'
+                if not locked_token or not locked_token.is_valid():
+                    security_logger.warning(
+                        f'SMS OTP verification failed (no active token) | user={locked_user.username} '
+                        f'| ip={get_client_ip(request)}'
                     )
+                    messages.error(request, 'کد تأیید فعالی یافت نشد یا منقضی شده است. لطفاً کد جدید دریافت کنید.')
                     active_token = None
+                elif locked_token.target_value and locked_token.target_value != locked_phone:
+                    locked_token.is_used = True
+                    locked_token.save(update_fields=['is_used'])
+                    messages.error(request, 'این کد متعلق به شماره قبلی است. لطفاً کد جدید دریافت کنید.')
+                    active_token = None
+                elif secrets.compare_digest(locked_token.token, entered_hash):
+                    locked_token.is_used = True
+                    locked_token.save(update_fields=['is_used'])
+                    VerificationToken.objects.for_user(locked_user).by_type('SMS').filter(is_used=False).update(is_used=True)
+                    locked_user.is_phone_verified = True
+                    locked_user.save(update_fields=['is_phone_verified'])
+                    request.user.is_phone_verified = True
+                    request.session.pop('local_demo_sms_code', None)
+                    logger.info(f'Phone verified via SMS OTP | user={locked_user.username}')
+                    messages.success(request, 'شماره همراه شما با موفقیت تأیید شد.')
+                    return redirect('accounts:profile')
                 else:
-                    messages.error(
-                        request,
-                        f'کد واردشده نادرست است. ({remaining_attempts} تلاش دیگر باقی‌مانده است)'
+                    locked_token.register_failed_attempt()
+                    remaining_attempts = max(0, MAX_OTP_ATTEMPTS - locked_token.failed_attempts)
+                    security_logger.warning(
+                        f'Invalid SMS OTP entered | user={locked_user.username} '
+                        f'| failed_attempts={locked_token.failed_attempts} | ip={get_client_ip(request)}'
                     )
+                    if remaining_attempts == 0:
+                        request.session.pop('local_demo_sms_code', None)
+                        messages.error(
+                            request,
+                            'به دلیل ورود مکرر کد اشتباه، این کد باطل شد. لطفاً درخواست کد جدید بدهید.'
+                        )
+                        active_token = None
+                    else:
+                        active_token = locked_token
+                        messages.error(
+                            request,
+                            f'کد واردشده نادرست است. ({remaining_attempts} تلاش دیگر باقی‌مانده است)'
+                        )
 
     context = {
         'form': form,
         'active_token': active_token,
-        'demo_otp_code': active_token.token if (settings.DEBUG and active_token) else None,
+        'demo_otp_code': request.session.get('local_demo_sms_code') if (settings.DEBUG and active_token) else None,
     }
     return render(request, 'accounts/verify_sms.html', context)
 
@@ -368,12 +458,13 @@ class CustomerDashboardView(LoginRequiredMixin, TemplateView):
         user = self.request.user
         contracts_qs = RentalContract.objects.for_customer(user)
 
+        today = timezone.localdate()
         stats = contracts_qs.aggregate(
             total=Count('id'),
             approved=Count('id', filter=Q(status='APPROVED')),
-            pending=Count('id', filter=Q(status='PENDING')),
+            pending=Count('id', filter=Q(status='PENDING', start_date__gte=today)),
             completed=Count('id', filter=Q(status='COMPLETED')),
-            total_spending=Coalesce(
+            total_contract_value=Coalesce(
                 Sum('total_price', filter=Q(status__in=['APPROVED', 'COMPLETED'])),
                 Decimal('0'),
             ),
@@ -407,21 +498,24 @@ class ManagerDashboardView(LoginRequiredMixin, PermissionRequiredMixin, Template
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
+        today = timezone.localdate()
 
-        fleet_stats = Car.objects.aggregate(
-            total=Count('id'),
-            available=Count('id', filter=Q(status='AVAILABLE')),
-            rented=Count('id', filter=Q(status='RENTED')),
-            maintenance=Count('id', filter=Q(status='MAINTENANCE')),
-        )
+        fleet_stats = {
+            'total': Car.objects.count(),
+            'available': Car.objects.available(today=today).count(),
+            'rented': Car.objects.rented(today=today).count(),
+            'maintenance': Car.objects.in_maintenance().count(),
+        }
         rental_stats = RentalContract.objects.aggregate(
             total=Count('id'),
-            pending=Count('id', filter=Q(status='PENDING')),
+            pending=Count('id', filter=Q(status='PENDING', start_date__gte=today)),
+            expired_pending=Count('id', filter=Q(status='PENDING', start_date__lt=today)),
             approved=Count('id', filter=Q(status='APPROVED')),
+            overdue=Count('id', filter=Q(status='APPROVED', end_date__lte=today)),
             completed=Count('id', filter=Q(status='COMPLETED')),
             rejected=Count('id', filter=Q(status='REJECTED')),
             cancelled=Count('id', filter=Q(status='CANCELLED')),
-            total_revenue=Coalesce(
+            total_contract_value=Coalesce(
                 Sum('total_price', filter=Q(status__in=['APPROVED', 'COMPLETED'])),
                 Decimal('0'),
             ),
@@ -440,7 +534,8 @@ class ManagerDashboardView(LoginRequiredMixin, PermissionRequiredMixin, Template
             'rental_stats': rental_stats,
             'total_customers': total_customers,
             'fleet_percentages': fleet_percentages,
-            'pending_contracts': RentalContract.objects.pending().with_related().order_by('created_at')[:6],
+            'pending_contracts': RentalContract.objects.active_pending(today=today).with_related().order_by('created_at')[:6],
+            'overdue_conflicts': get_fleet_overdue_return_conflicts(today=today),
             'recent_notifications': NotificationLog.objects.select_related('recipient').recent(10),
             'chart_payload': {
                 'fleet_labels': ['قابل اجاره', 'اجاره شده', 'در تعمیرگاه'],
@@ -449,7 +544,7 @@ class ManagerDashboardView(LoginRequiredMixin, PermissionRequiredMixin, Template
                     fleet_stats['rented'],
                     fleet_stats['maintenance'],
                 ],
-                'rental_labels': ['در انتظار', 'تأیید شده', 'پایان یافته', 'رد شده', 'لغو شده'],
+                'rental_labels': ['در انتظار معتبر', 'تأیید شده', 'پایان یافته', 'رد شده', 'لغو شده'],
                 'rental_values': [
                     rental_stats['pending'],
                     rental_stats['approved'],

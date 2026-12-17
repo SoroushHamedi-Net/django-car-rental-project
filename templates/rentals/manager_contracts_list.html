@@ -1,45 +1,79 @@
 {% extends 'base.html' %}
+{% load format_extras %}
 
 {% block title %}مدیریت قراردادها و درخواست‌ها{% endblock %}
 
 {% block content %}
 <div class="container py-4">
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-3 border-bottom">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 pb-2 border-bottom gap-2">
         <div>
-            <h2 class="fw-bold mb-1 heading-navy">مدیریت کلیه قراردادهای اجاره</h2>
-            <p class="text-muted mb-0">بررسی درخواست‌های مشتریان، تصمیم‌گیری جهت تأیید یا رد، و مدیریت جریان رزرواسیون</p>
+            <h1 class="page-title">مدیریت کلیه قراردادهای اجاره</h1>
+            <p class="text-muted small mb-0">مسئول بررسی درخواست‌های معلق، مدیر سامانه است. تاریخ‌ها بر مبنای تقویم شمسی نمایش داده می‌شوند.</p>
         </div>
-        <div class="mt-3 mt-md-0">
+        <div>
             <span class="badge bg-royal-tint border border-primary-subtle fs-6 px-3 py-2 rounded-pill tabular-nums">
-                {{ stats.total }} قرارداد ثبت شده
+                {{ stats.total|fa_digits }} قرارداد ثبت‌شده
             </span>
         </div>
     </div>
 
-    <!-- Filter Tabs / Pills -->
-    <div class="d-flex flex-wrap gap-2 mb-4">
-        <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-sm px-3 py-2 {% if current_filter == 'ALL' %}btn-dark{% else %}btn-slate{% endif %}">
-            همه (<span class="tabular-nums">{{ stats.total }}</span>)
+    <!-- Filter Pills -->
+    {% if overdue_conflicts %}
+        <div class="alert alert-warning rounded-3 small mb-3" role="alert">
+            <strong class="d-block mb-1">
+                <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>هشدار تعارض بازگشت معوق با رزرو آینده
+            </strong>
+            برخی خودروها دارای قرارداد معوق (منتظر ثبت بازگشت واقعی) و هم‌زمان رزرو تأییدشده آینده هستند:
+            <ul class="mb-0 mt-1 ps-3">
+                {% for item in overdue_conflicts %}
+                    <li>
+                        <strong>{{ item.car.short_label }}</strong> — معوق:
+                        {% for ov in item.overdue_contracts %}
+                            <a href="{% url 'rentals:manager_contract_review' ov.pk %}" class="fw-bold bidi-ltr">{{ ov.contract_code }}</a>{% if not forloop.last %}، {% endif %}
+                        {% endfor %}
+                        | رزرو آینده:
+                        {% for up in item.upcoming_contracts %}
+                            <span class="bidi-ltr fw-bold">{{ up.contract_code }}</span> (<span class="bidi-ltr">{{ up.start_date|jalali }}</span>){% if not forloop.last %}، {% endif %}
+                        {% endfor %}
+                    </li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <div class="d-flex flex-wrap gap-2 mb-3">
+        <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-sm px-3 py-1 {% if current_filter == 'ALL' %}btn-dark{% else %}btn-slate{% endif %}">
+            همه (<span class="tabular-nums">{{ stats.total|fa_digits }}</span>)
         </a>
-        <a href="{% url 'rentals:manager_contracts_list' %}?status=PENDING" class="btn btn-sm px-3 py-2 {% if current_filter == 'PENDING' %}badge-contract-pending fw-bold{% else %}btn-slate{% endif %}">
-            در انتظار بررسی (<span class="tabular-nums">{{ stats.pending }}</span>)
+        <a href="{% url 'rentals:manager_contracts_list' %}?status=PENDING" class="btn btn-sm px-3 py-1 {% if current_filter == 'PENDING' %}badge-contract-pending fw-bold{% else %}btn-slate{% endif %}">
+            در انتظار بررسی (<span class="tabular-nums">{{ stats.pending|fa_digits }}</span>)
         </a>
-        <a href="{% url 'rentals:manager_contracts_list' %}?status=APPROVED" class="btn btn-sm px-3 py-2 {% if current_filter == 'APPROVED' %}btn-emerald{% else %}btn-slate{% endif %}">
-            تأیید شده / فعال (<span class="tabular-nums">{{ stats.approved }}</span>)
+        {% if stats.expired_pending %}
+        <a href="{% url 'rentals:manager_contracts_list' %}?status=EXPIRED_PENDING" class="btn btn-sm px-3 py-1 {% if current_filter == 'EXPIRED_PENDING' %}badge-status-expired fw-bold{% else %}btn-slate{% endif %}">
+            معلق گذشته (<span class="tabular-nums">{{ stats.expired_pending|fa_digits }}</span>)
         </a>
-        <a href="{% url 'rentals:manager_contracts_list' %}?status=REJECTED" class="btn btn-sm px-3 py-2 {% if current_filter == 'REJECTED' %}btn-soft-danger fw-bold{% else %}btn-slate{% endif %}">
-            رد شده (<span class="tabular-nums">{{ stats.rejected }}</span>)
+        {% endif %}
+        <a href="{% url 'rentals:manager_contracts_list' %}?status=APPROVED" class="btn btn-sm px-3 py-1 {% if current_filter == 'APPROVED' %}btn-emerald{% else %}btn-slate{% endif %}">
+            تأیید شده (<span class="tabular-nums">{{ stats.approved|fa_digits }}</span>)
         </a>
-        <a href="{% url 'rentals:manager_contracts_list' %}?status=CANCELLED" class="btn btn-sm px-3 py-2 {% if current_filter == 'CANCELLED' %}btn-secondary{% else %}btn-slate{% endif %}">
-            لغو شده توسط مشتری (<span class="tabular-nums">{{ stats.cancelled }}</span>)
+        {% if stats.overdue %}
+        <a href="{% url 'rentals:manager_contracts_list' %}?status=OVERDUE" class="btn btn-sm px-3 py-1 {% if current_filter == 'OVERDUE' %}btn-soft-danger fw-bold{% else %}btn-slate{% endif %}">
+            منتظر بازگشت واقعی (<span class="tabular-nums">{{ stats.overdue|fa_digits }}</span>)
         </a>
-        <a href="{% url 'rentals:manager_contracts_list' %}?status=COMPLETED" class="btn btn-sm px-3 py-2 {% if current_filter == 'COMPLETED' %}btn-primary{% else %}btn-slate{% endif %}">
-            پایان یافته (<span class="tabular-nums">{{ stats.completed }}</span>)
+        {% endif %}
+        <a href="{% url 'rentals:manager_contracts_list' %}?status=REJECTED" class="btn btn-sm px-3 py-1 {% if current_filter == 'REJECTED' %}btn-soft-danger fw-bold{% else %}btn-slate{% endif %}">
+            رد شده (<span class="tabular-nums">{{ stats.rejected|fa_digits }}</span>)
+        </a>
+        <a href="{% url 'rentals:manager_contracts_list' %}?status=CANCELLED" class="btn btn-sm px-3 py-1 {% if current_filter == 'CANCELLED' %}btn-secondary{% else %}btn-slate{% endif %}">
+            لغو شده (<span class="tabular-nums">{{ stats.cancelled|fa_digits }}</span>)
+        </a>
+        <a href="{% url 'rentals:manager_contracts_list' %}?status=COMPLETED" class="btn btn-sm px-3 py-1 {% if current_filter == 'COMPLETED' %}btn-primary{% else %}btn-slate{% endif %}">
+            پایان یافته (<span class="tabular-nums">{{ stats.completed|fa_digits }}</span>)
         </a>
     </div>
 
-    <!-- Table of Contracts -->
-    <div class="card card-custom p-3 p-md-4">
+    <!-- Desktop Table -->
+    <div class="card card-custom p-3 d-none d-md-block">
         <div class="table-responsive">
             <table class="table table-enterprise align-middle mb-0">
                 <thead>
@@ -58,29 +92,32 @@
                     {% for contract in contracts %}
                         <tr>
                             <td>
-                                <strong class="heading-navy tabular-nums">{{ contract.contract_code }}</strong>
-                                <small class="text-muted d-block tabular-nums">{{ contract.created_at|date:"Y/m/d H:i" }}</small>
+                                <strong class="heading-navy tabular-nums bidi-ltr">{{ contract.contract_code }}</strong>
+                                <small class="text-muted d-block tabular-nums bidi-ltr">{{ contract.created_at|jalali_dt }}</small>
                             </td>
                             <td>
                                 <strong class="heading-navy">{{ contract.customer.get_full_name|default:contract.customer.username }}</strong>
-                                <div class="small text-muted tabular-nums" dir="ltr">{{ contract.customer.phone_number }}</div>
+                                <div class="small text-muted tabular-nums bidi-ltr">{{ contract.customer.phone_number }}</div>
                             </td>
                             <td>
                                 <strong class="heading-navy">{{ contract.car.brand.name }} {{ contract.car.model_name }}</strong>
-                                <small class="text-muted d-block tabular-nums">نرخ روز: <span class="price-num">{{ contract.daily_rate_snapshot }}</span> تومان</small>
+                                <small class="text-muted d-block tabular-nums">
+                                    <span class="bidi-ltr">#{{ contract.car.pk }}</span> · نرخ: {{ contract.daily_rate_snapshot|toman }} تومان
+                                </small>
                             </td>
-                            <td class="tabular-nums">
-                                <div>{{ contract.start_date }}</div>
-                                <small class="text-muted">تا {{ contract.end_date }}</small>
+                            <td class="tabular-nums small">
+                                <div><span class="text-muted">شروع:</span> <span class="bidi-ltr">{{ contract.start_date|jalali }}</span></div>
+                                <div><span class="text-muted">پایان:</span> <span class="bidi-ltr">{{ contract.end_date|jalali }}</span></div>
                             </td>
-                            <td class="tabular-nums">
-                                <div class="fw-bold text-royal"><span class="price-num">{{ contract.total_price }}</span> <span class="small fw-normal text-muted">تومان</span></div>
-                                <small class="text-muted">{{ contract.total_days }} روز</small>
+                            <td class="tabular-nums text-nowrap">
+                                <div class="fw-bold text-royal">{{ contract.total_price|toman }} <span class="small fw-normal text-muted">تومان</span></div>
+                                <small class="text-muted">{{ contract.total_days|fa_digits }} روز</small>
                             </td>
                             <td>
-                                <span class="badge badge-contract-{{ contract.status|lower }} px-3 py-1 rounded-pill">
-                                    {{ contract.get_status_display }}
-                                </span>
+                                {% include 'partials/_status_badge.html' with kind='contract' status=contract.status label=contract.get_status_display is_expired=contract.is_expired_pending %}
+                                {% if contract.is_overdue_return %}
+                                    <div class="small text-danger fw-bold mt-1">پایان تقویمی گذشته</div>
+                                {% endif %}
                             </td>
                             <td>
                                 {% if contract.reviewed_by %}
@@ -91,28 +128,66 @@
                             </td>
                             <td class="text-center">
                                 {% if contract.status == 'PENDING' %}
-                                    <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-primary btn-sm px-3">
-                                        <i class="bi bi-pencil-square me-1"></i> بررسی / تصمیم
+                                    <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-primary btn-sm px-3 text-nowrap">
+                                        بررسی / تصمیم
                                     </a>
                                 {% elif contract.status == 'APPROVED' %}
-                                    <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-emerald btn-sm px-3">
-                                        <i class="bi bi-box-arrow-in-down me-1"></i> ثبت بازگشت / پایان
+                                    <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-emerald btn-sm px-3 text-nowrap">
+                                        {% if contract.can_complete %}ثبت بازگشت{% else %}مشاهده جزئیات{% endif %}
                                     </a>
                                 {% else %}
-                                    <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-slate btn-sm px-3">
-                                        <i class="bi bi-eye me-1"></i> مشاهده جزئیات
+                                    <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-slate btn-sm px-3 text-nowrap">
+                                        جزئیات
                                     </a>
                                 {% endif %}
                             </td>
                         </tr>
                     {% empty %}
                         <tr>
-                            <td colspan="8" class="text-center py-5 text-muted">قراردادی با این وضعیت یافت نشد.</td>
+                            <td colspan="8" class="text-center py-4 text-muted">قراردادی با این وضعیت یافت نشد.</td>
                         </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
+        {% include 'partials/_pagination.html' %}
+    </div>
+
+    <!-- Mobile Card View (<768px) -->
+    <div class="d-md-none d-flex flex-column gap-3">
+        {% for contract in contracts %}
+            <article class="mobile-record-card">
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                    <div class="min-w-0">
+                        <strong class="heading-navy tabular-nums bidi-ltr">{{ contract.contract_code }}</strong>
+                        <div class="small fw-semibold">{{ contract.customer.get_full_name|default:contract.customer.username }}</div>
+                    </div>
+                    {% include 'partials/_status_badge.html' with kind='contract' status=contract.status label=contract.get_status_display is_expired=contract.is_expired_pending %}
+                </div>
+                <div class="small text-dark mb-1">
+                    {{ contract.car.brand.name }} {{ contract.car.model_name }} (<span class="bidi-ltr">#{{ contract.car.pk }}</span>)
+                </div>
+                <div class="small text-muted tabular-nums mb-1 d-flex flex-wrap gap-2">
+                    <span>شروع: <span class="bidi-ltr fw-semibold text-dark">{{ contract.start_date|jalali }}</span></span>
+                    <span>پایان: <span class="bidi-ltr fw-semibold text-dark">{{ contract.end_date|jalali }}</span></span>
+                    <span>({{ contract.total_days|fa_digits }} روز)</span>
+                </div>
+                <div class="fw-bold text-royal tabular-nums mb-2">
+                    {{ contract.total_price|toman }} <span class="small fw-normal text-muted">تومان</span>
+                </div>
+                {% if contract.status == 'PENDING' %}
+                    <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-primary btn-sm w-100">بررسی و تصمیم</a>
+                {% elif contract.status == 'APPROVED' %}
+                    <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-emerald btn-sm w-100">
+                        {% if contract.can_complete %}ثبت بازگشت خودرو{% else %}مشاهده جزئیات{% endif %}
+                    </a>
+                {% else %}
+                    <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-slate btn-sm w-100">مشاهده جزئیات</a>
+                {% endif %}
+            </article>
+        {% empty %}
+            <div class="card card-custom p-4 text-center text-muted small">قراردادی با این وضعیت یافت نشد.</div>
+        {% endfor %}
         {% include 'partials/_pagination.html' %}
     </div>
 </div>

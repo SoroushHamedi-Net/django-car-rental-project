@@ -1,9 +1,10 @@
 import logging
 from django.shortcuts import render, redirect
 from django.db.models import Count, Q
+from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
-from core.utils import get_client_ip
+from core.utils import get_client_ip, sanitize_log_path
 from fleet.models import Car, CarBrand
 from fleet.utils import CONSENT_COOKIE_MAX_AGE, build_cookie_kwargs, get_recently_viewed_cars
 from rentals.models import RentalContract
@@ -17,15 +18,19 @@ def home_view(request):
     """
     نمای صفحه اصلی سامانه شامل بخش هیرو، جستجوی سریع، خودروهای منتخب و اخیراً مشاهده‌شده.
     """
-    featured_cars = Car.objects.available().with_related().order_by('-created_at')[:6]
-    brands = CarBrand.objects.with_available_car_count()[:8]
+    today = timezone.localdate()
+    featured_cars = (
+        Car.objects.ready_today(today=today)
+        .with_related()
+        .with_effective_status(today=today)
+        .order_by('-created_at')[:6]
+    )
+    brands = CarBrand.objects.with_available_car_count(today=today)[:8]
     recently_viewed_cars = get_recently_viewed_cars(request.session)
 
-    # آمار کلیدی سامانه
-    car_stats = Car.objects.aggregate(
-        total=Count('id'),
-        available=Count('id', filter=Q(status='AVAILABLE')),
-    )
+    # آمار کلیدی سامانه بر پایه آماده تحویل بودن امروز [today, tomorrow)
+    total_cars_count = Car.objects.count()
+    available_cars_count = Car.objects.ready_today(today=today).count()
     total_rentals_count = RentalContract.objects.count()
 
     search_form = CarSearchFilterForm()
@@ -40,8 +45,8 @@ def home_view(request):
         'featured_cars': featured_cars,
         'brands': brands,
         'recently_viewed_cars': recently_viewed_cars,
-        'total_cars_count': car_stats['total'],
-        'available_cars_count': car_stats['available'],
+        'total_cars_count': total_cars_count,
+        'available_cars_count': available_cars_count,
         'total_rentals_count': total_rentals_count,
         'search_form': search_form,
     }
@@ -82,8 +87,9 @@ def custom_403_view(request, exception=None):
     """
     user = getattr(request, 'user', None)
     username = user.username if getattr(user, 'is_authenticated', False) else 'anonymous'
+    safe_path = sanitize_log_path(request.path)
     security_logger.warning(
-        f'403 Forbidden handler triggered | user={username} | path={request.path} '
+        f'403 Forbidden handler triggered | user={username} | path={safe_path} '
         f'| ip={get_client_ip(request)} | reason={exception}'
     )
     return render(request, '403.html', {'exception': exception}, status=403)
@@ -93,4 +99,4 @@ def custom_404_view(request, exception=None):
     """
     صفحه اختصاصی خطای ۴۰۴ (صفحه یافت نشد) مطابق سیستم طراحی سامانه.
     """
-    return render(request, '404.html', {'request_path': request.path}, status=404)
+    return render(request, '404.html', {'request_path': sanitize_log_path(request.path)}, status=404)

@@ -1,83 +1,101 @@
 {% extends 'base.html' %}
+{% load static format_extras %}
 
 {% block title %}داشبورد مدیریت سامانه{% endblock %}
 
 {% block content %}
 <div class="container py-4">
     <!-- Header -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-3 border-bottom gap-3">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 pb-2 border-bottom gap-2">
         <div>
-            <h2 class="fw-bold mb-1 heading-navy">
-                <i class="bi bi-shield-shaded text-royal me-1"></i> داشبورد اجرایی و مدیریت ناوگان
-            </h2>
-            <p class="text-muted mb-0">پایش لحظه‌ای وضعیت ناوگان، کارتابل قراردادهای در انتظار بررسی و گزارش درآمد و اعلان‌ها</p>
+            <h1 class="page-title">داشبورد اجرایی و مدیریت ناوگان</h1>
+            <p class="text-muted small mb-0">وضعیت مؤثر امروز ناوگان، صف درخواست‌های معتبر و گزارش اعلان‌ها</p>
         </div>
         <div class="d-flex flex-wrap gap-2">
-            <a href="{% url 'fleet:car_create' %}" class="btn btn-emerald fw-bold shadow-sm">
-                <i class="bi bi-plus-circle me-1"></i> افزودن خودرو
-            </a>
-            <a href="{% url 'fleet:manager_car_list' %}" class="btn btn-outline-primary">
-                <i class="bi bi-car-front me-1"></i> مدیریت ناوگان
-            </a>
-            <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-primary">
-                <i class="bi bi-journal-text me-1"></i> همه قراردادها
-            </a>
+            <a href="{% url 'fleet:car_create' %}" class="btn btn-emerald btn-sm px-3 py-2 fw-bold">افزودن خودرو</a>
+            <a href="{% url 'fleet:manager_car_list' %}" class="btn btn-outline-primary btn-sm px-3 py-2">مدیریت ناوگان</a>
+            <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-primary btn-sm px-3 py-2">همه قراردادها</a>
         </div>
     </div>
 
+    {% if overdue_conflicts %}
+    <div class="alert alert-warning rounded-3 small mb-4" role="alert">
+        <strong class="d-block mb-1">
+            <i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>هشدار تعارض بازگشت معوق با رزرو آینده
+        </strong>
+        خودروهای زیر دارای قرارداد تأییدشده با پایان تقویمی گذشته هستند و هم‌زمان رزرو تأییدشده آینده نیز دارند؛ تا زمان ثبت بازگشت واقعی، تحویل به رزرو بعدی متوقف می‌ماند:
+        <ul class="mb-0 mt-1 ps-3">
+            {% for item in overdue_conflicts %}
+                <li>
+                    <strong>{{ item.car.short_label }}</strong> — قرارداد معوق:
+                    {% for ov in item.overdue_contracts %}
+                        <a href="{% url 'rentals:manager_contract_review' ov.pk %}" class="fw-bold bidi-ltr">{{ ov.contract_code }}</a>{% if not forloop.last %}، {% endif %}
+                    {% endfor %}
+                    | رزرو آینده:
+                    {% for up in item.upcoming_contracts %}
+                        <span class="bidi-ltr fw-bold">{{ up.contract_code }}</span> (<span class="bidi-ltr">{{ up.start_date|jalali }}</span> تا <span class="bidi-ltr">{{ up.end_date|jalali }}</span>){% if not forloop.last %}، {% endif %}
+                    {% endfor %}
+                </li>
+            {% endfor %}
+        </ul>
+    </div>
+    {% endif %}
+
     <!-- Executive KPI Cards -->
-    <div class="row g-3 mb-4">
+    <div class="row g-2 g-md-3 mb-4">
         <div class="col-lg-3 col-6">
             <div class="card card-custom p-3 kpi-card-royal h-100">
                 <span class="text-muted small">کل ناوگان خودرو</span>
-                <h3 class="fw-bold mb-1 text-royal tabular-nums mt-1">{{ fleet_stats.total }}</h3>
+                <div class="h3 fw-bold mb-1 text-royal tabular-nums mt-1">{{ fleet_stats.total|fa_digits }}</div>
                 <small class="text-muted tabular-nums">
-                    آماده: {{ fleet_stats.available }} | اجاره: {{ fleet_stats.rented }} | تعمیر: {{ fleet_stats.maintenance }}
+                    آماده: {{ fleet_stats.available|fa_digits }} · اجاره: {{ fleet_stats.rented|fa_digits }} · تعمیر: {{ fleet_stats.maintenance|fa_digits }}
                 </small>
             </div>
         </div>
         <div class="col-lg-3 col-6">
             <div class="card card-custom p-3 kpi-card-amber h-100">
-                <span class="text-muted small">قراردادهای در انتظار بررسی</span>
-                <h3 class="fw-bold mb-1 tabular-nums mt-1" style="color: #92400E;">{{ rental_stats.pending }}</h3>
-                <small class="text-muted tabular-nums">از مجموع {{ rental_stats.total }} قرارداد ثبت‌شده</small>
+                <span class="text-muted small">درخواست‌های در انتظار معتبر</span>
+                <div class="h3 fw-bold mb-1 tabular-nums mt-1" style="color: #78350F;">{{ rental_stats.pending|fa_digits }}</div>
+                <small class="text-muted tabular-nums">
+                    از {{ rental_stats.total|fa_digits }} قرارداد{% if rental_stats.expired_pending %} · {{ rental_stats.expired_pending|fa_digits }} گذشته{% endif %}
+                </small>
             </div>
         </div>
         <div class="col-lg-3 col-6">
             <div class="card card-custom p-3 kpi-card-emerald h-100">
-                <span class="text-muted small">درآمد کل قراردادهای قطعی</span>
-                <h4 class="fw-bold mb-1 text-emerald tabular-nums mt-1">
-                    <span class="price-num">{{ rental_stats.total_revenue }}</span>
+                <span class="text-muted small">ارزش قراردادهای تأییدشده و پایان‌یافته</span>
+                <div class="h5 fw-bold mb-1 text-emerald tabular-nums mt-1 wrap-anywhere">
+                    {{ rental_stats.total_contract_value|toman }}
                     <span class="small fw-normal text-muted">تومان</span>
-                </h4>
-                <small class="text-muted tabular-nums">{{ rental_stats.approved }} فعال • {{ rental_stats.completed }} پایان یافته</small>
+                </div>
+                <small class="text-muted tabular-nums">{{ rental_stats.approved|fa_digits }} تأییدشده · {{ rental_stats.completed|fa_digits }} پایان‌یافته (بدون ثبت پرداخت)</small>
             </div>
         </div>
         <div class="col-lg-3 col-6">
             <div class="card card-custom p-3 kpi-card-slate h-100">
                 <span class="text-muted small">مشتریان ثبت‌نام‌شده</span>
-                <h3 class="fw-bold mb-1 heading-navy tabular-nums mt-1">{{ total_customers }}</h3>
-                <small class="text-muted">کاربران فعال نقش مشتری</small>
+                <div class="h3 fw-bold mb-1 heading-navy tabular-nums mt-1">{{ total_customers|fa_digits }}</div>
+                <small class="text-muted tabular-nums">
+                    {% if rental_stats.overdue %}{{ rental_stats.overdue|fa_digits }} قرارداد منتظر بازگشت واقعی{% else %}کاربران با نقش مشتری{% endif %}
+                </small>
             </div>
         </div>
     </div>
 
     <!-- Visual Fleet & Rental Breakdown -->
-    <div class="row g-4 mb-4">
+    <div class="row g-3 mb-4">
         <div class="col-lg-6">
-            <div class="card card-custom p-4 h-100">
-                <h5 class="fw-bold heading-navy mb-3">
-                    <i class="bi bi-pie-chart-fill text-royal me-1"></i> توزیع وضعیت ناوگان خودروها
-                </h5>
+            <div class="card card-custom p-3 p-md-4 h-100">
+                <h2 class="h5 fw-bold heading-navy mb-3">توزیع وضعیت مؤثر ناوگان</h2>
                 <div class="row align-items-center g-3">
                     <div class="col-sm-6">
-                        <canvas id="fleetStatusChart" height="190"></canvas>
+                        <canvas id="fleetStatusChart" height="190" role="img" aria-label="نمودار دایره‌ای وضعیت ناوگان"></canvas>
                     </div>
                     <div class="col-sm-6">
                         <div class="mb-3">
                             <div class="d-flex justify-content-between small mb-1">
-                                <span class="fw-bold text-emerald">قابل اجاره ({{ fleet_stats.available }})</span>
-                                <span class="tabular-nums">{{ fleet_percentages.available }}%</span>
+                                <span class="fw-bold text-emerald">قابل اجاره ({{ fleet_stats.available|fa_digits }})</span>
+                                <span class="tabular-nums">{{ fleet_percentages.available|fa_digits }}٪</span>
                             </div>
                             <div class="progress" style="height: 8px;">
                                 <div class="progress-bar bg-success" style="width: {{ fleet_percentages.available }}%"></div>
@@ -85,8 +103,8 @@
                         </div>
                         <div class="mb-3">
                             <div class="d-flex justify-content-between small mb-1">
-                                <span class="fw-bold text-danger">اجاره شده ({{ fleet_stats.rented }})</span>
-                                <span class="tabular-nums">{{ fleet_percentages.rented }}%</span>
+                                <span class="fw-bold" style="color: #7F1D1D;">اجاره شده ({{ fleet_stats.rented|fa_digits }})</span>
+                                <span class="tabular-nums">{{ fleet_percentages.rented|fa_digits }}٪</span>
                             </div>
                             <div class="progress" style="height: 8px;">
                                 <div class="progress-bar bg-danger" style="width: {{ fleet_percentages.rented }}%"></div>
@@ -94,8 +112,8 @@
                         </div>
                         <div>
                             <div class="d-flex justify-content-between small mb-1">
-                                <span class="fw-bold" style="color: #92400E;">در تعمیرگاه ({{ fleet_stats.maintenance }})</span>
-                                <span class="tabular-nums">{{ fleet_percentages.maintenance }}%</span>
+                                <span class="fw-bold" style="color: #78350F;">در تعمیرگاه ({{ fleet_stats.maintenance|fa_digits }})</span>
+                                <span class="tabular-nums">{{ fleet_percentages.maintenance|fa_digits }}٪</span>
                             </div>
                             <div class="progress" style="height: 8px;">
                                 <div class="progress-bar bg-warning" style="width: {{ fleet_percentages.maintenance }}%"></div>
@@ -107,28 +125,22 @@
         </div>
 
         <div class="col-lg-6">
-            <div class="card card-custom p-4 h-100">
-                <h5 class="fw-bold heading-navy mb-3">
-                    <i class="bi bi-bar-chart-fill text-emerald me-1"></i> آمار وضعیت قراردادهای اجاره
-                </h5>
-                <canvas id="rentalStatusChart" height="150"></canvas>
+            <div class="card card-custom p-3 p-md-4 h-100">
+                <h2 class="h5 fw-bold heading-navy mb-3">آمار وضعیت قراردادها</h2>
+                <canvas id="rentalStatusChart" height="150" role="img" aria-label="نمودار ستونی وضعیت قراردادها"></canvas>
             </div>
         </div>
     </div>
 
-    <div class="row g-4">
+    <div class="row g-3">
         <!-- Quick Pending Contracts Queue -->
         <div class="col-lg-7">
-            <div class="card card-custom p-4 h-100">
+            <div class="card card-custom p-3 h-100">
                 <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h5 class="fw-bold mb-0 heading-navy">
-                        <i class="bi bi-hourglass-split text-warning me-1"></i> صف فوری بررسی درخواست‌ها
-                    </h5>
-                    <a href="{% url 'rentals:manager_contracts_list' %}?status=PENDING" class="small text-royal fw-bold text-decoration-none">
-                        مشاهده صف کامل <i class="bi bi-chevron-left"></i>
-                    </a>
+                    <h2 class="h5 fw-bold mb-0 heading-navy">صف فوری بررسی درخواست‌های معتبر</h2>
+                    <a href="{% url 'rentals:manager_contracts_list' %}?status=PENDING" class="small text-royal fw-bold text-decoration-underline">مشاهده صف کامل</a>
                 </div>
-                <div class="table-responsive">
+                <div class="table-responsive d-none d-md-block">
                     <table class="table table-enterprise align-middle small mb-0">
                         <thead>
                             <tr>
@@ -143,44 +155,60 @@
                         <tbody>
                             {% for contract in pending_contracts %}
                             <tr>
-                                <td class="fw-bold tabular-nums">{{ contract.contract_code }}</td>
+                                <td class="fw-bold tabular-nums bidi-ltr">{{ contract.contract_code }}</td>
                                 <td>{{ contract.customer.get_full_name|default:contract.customer.username }}</td>
-                                <td>{{ contract.car.brand.name }} {{ contract.car.model_name }}</td>
-                                <td class="tabular-nums">{{ contract.start_date }} تا {{ contract.end_date }}</td>
-                                <td class="fw-bold text-royal tabular-nums"><span class="price-num">{{ contract.total_price }}</span></td>
+                                <td>{{ contract.car.brand.name }} {{ contract.car.model_name }} (<span class="bidi-ltr">#{{ contract.car.pk }}</span>)</td>
+                                <td class="tabular-nums small">
+                                    <div><span class="text-muted">شروع:</span> <span class="bidi-ltr">{{ contract.start_date|jalali }}</span></div>
+                                    <div><span class="text-muted">پایان:</span> <span class="bidi-ltr">{{ contract.end_date|jalali }}</span></div>
+                                </td>
+                                <td class="fw-bold text-royal tabular-nums text-nowrap">{{ contract.total_price|toman }}</td>
                                 <td class="text-center">
-                                    <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-primary btn-sm">
-                                        بررسی
-                                    </a>
+                                    <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-primary btn-sm">بررسی</a>
                                 </td>
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="6" class="text-center py-4 text-muted">
-                                    درخواست معلقی در صف بررسی وجود ندارد.
-                                </td>
+                                <td colspan="6" class="text-center py-3 text-muted">درخواست معلق معتبری در صف بررسی وجود ندارد.</td>
                             </tr>
                             {% endfor %}
                         </tbody>
                     </table>
+                </div>
+
+                <div class="d-md-none d-flex flex-column gap-2">
+                    {% for contract in pending_contracts %}
+                    <article class="mobile-record-card">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+                            <strong class="heading-navy tabular-nums bidi-ltr">{{ contract.contract_code }}</strong>
+                            <span class="fw-bold text-royal tabular-nums small">{{ contract.total_price|toman }} تومان</span>
+                        </div>
+                        <div class="small fw-semibold">{{ contract.customer.get_full_name|default:contract.customer.username }}</div>
+                        <div class="small text-muted mb-2">
+                            {{ contract.car.brand.name }} {{ contract.car.model_name }} (<span class="bidi-ltr">#{{ contract.car.pk }}</span>) ·
+                            <span class="bidi-ltr tabular-nums">{{ contract.start_date|jalali }}</span> تا <span class="bidi-ltr tabular-nums">{{ contract.end_date|jalali }}</span>
+                        </div>
+                        <a href="{% url 'rentals:manager_contract_review' contract.pk %}" class="btn btn-primary btn-sm w-100">بررسی و تصمیم</a>
+                    </article>
+                    {% empty %}
+                    <p class="text-center py-3 text-muted small mb-0">درخواست معلق معتبری در صف بررسی وجود ندارد.</p>
+                    {% endfor %}
                 </div>
             </div>
         </div>
 
         <!-- Recent NotificationLog Audit Table -->
         <div class="col-lg-5">
-            <div class="card card-custom p-4 h-100">
-                <h5 class="fw-bold mb-3 heading-navy">
-                    <i class="bi bi-journal-check text-royal me-1"></i> ممیزی اعلان‌های اخیر سیستم
-                </h5>
-                <div class="table-responsive">
+            <div class="card card-custom p-3 h-100">
+                <h2 class="h5 fw-bold mb-3 heading-navy">ممیزی اعلان‌های اخیر</h2>
+                <div class="table-responsive d-none d-md-block">
                     <table class="table table-enterprise align-middle small mb-0">
                         <thead>
                             <tr>
                                 <th>گیرنده</th>
                                 <th>کانال</th>
                                 <th>موضوع</th>
-                                <th>وضعیت</th>
+                                <th>وضعیت تحویل</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -192,22 +220,59 @@
                                         {{ log.channel }}
                                     </span>
                                 </td>
-                                <td>{{ log.subject|truncatechars:28 }}</td>
+                                <td>{{ log.subject|truncatechars:26 }}</td>
                                 <td>
-                                    {% if log.is_sent %}
-                                        <span class="text-emerald fw-bold"><i class="bi bi-check-circle-fill"></i> موفق</span>
+                                    {% if log.status == 'SENT' %}
+                                        <span class="text-emerald fw-bold">ارسال‌شده</span>
+                                    {% elif log.status == 'SIMULATED' %}
+                                        <span class="text-muted fw-bold">شبیه‌سازی‌شده</span>
+                                    {% elif log.status == 'FAILED' %}
+                                        <span class="text-danger fw-bold">ناموفق</span>
+                                    {% elif log.status == 'PENDING' %}
+                                        <span class="text-primary fw-bold">در حال ارسال</span>
+                                    {% elif log.status == 'UNKNOWN' %}
+                                        <span class="text-warning fw-bold">نامعلوم</span>
                                     {% else %}
-                                        <span class="text-danger fw-bold"><i class="bi bi-x-circle-fill"></i> ناموفق</span>
+                                        <span class="text-muted">ارسال‌نشده</span>
                                     {% endif %}
                                 </td>
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="4" class="text-center py-4 text-muted">گزارش اعلانی ثبت نشده است.</td>
+                                <td colspan="4" class="text-center py-3 text-muted">گزارش اعلانی ثبت نشده است.</td>
                             </tr>
                             {% endfor %}
                         </tbody>
                     </table>
+                </div>
+
+                <div class="d-md-none d-flex flex-column gap-2">
+                    {% for log in recent_notifications %}
+                    <article class="mobile-record-card">
+                        <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                            <strong class="small">{{ log.recipient.username }}</strong>
+                            <span class="badge {% if log.channel == 'EMAIL' %}bg-royal-tint{% else %}bg-emerald-tint{% endif %} rounded-pill">{{ log.channel }}</span>
+                        </div>
+                        <div class="small text-muted mb-1">{{ log.subject }}</div>
+                        <div class="small fw-bold">
+                            {% if log.status == 'SENT' %}
+                                <span class="text-emerald">ارسال‌شده</span>
+                            {% elif log.status == 'SIMULATED' %}
+                                <span class="text-muted">شبیه‌سازی‌شده</span>
+                            {% elif log.status == 'FAILED' %}
+                                <span class="text-danger">ناموفق</span>
+                            {% elif log.status == 'PENDING' %}
+                                <span class="text-primary">در حال ارسال</span>
+                            {% elif log.status == 'UNKNOWN' %}
+                                <span class="text-warning">نامعلوم</span>
+                            {% else %}
+                                <span class="text-muted">ارسال‌نشده</span>
+                            {% endif %}
+                        </div>
+                    </article>
+                    {% empty %}
+                    <p class="text-center py-3 text-muted small mb-0">گزارش اعلانی ثبت نشده است.</p>
+                    {% endfor %}
                 </div>
             </div>
         </div>
@@ -217,7 +282,7 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js" defer onerror="_loadFallbackJs('https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js', initManagerCharts)"></script>
+<script src="{% static 'vendor/chartjs/chart.umd.min.js' %}" defer></script>
 <script>
     function initManagerCharts() {
         if (typeof Chart === 'undefined') return;
@@ -236,7 +301,7 @@
                     labels: payload.fleet_labels,
                     datasets: [{
                         data: payload.fleet_values,
-                        backgroundColor: ['#059669', '#DC2626', '#D97706'],
+                        backgroundColor: ['#047857', '#B91C1C', '#B45309'],
                         borderWidth: 2,
                         borderColor: '#FFFFFF'
                     }]
@@ -258,8 +323,8 @@
                     datasets: [{
                         label: 'تعداد قرارداد',
                         data: payload.rental_values,
-                        backgroundColor: ['#D97706', '#059669', '#2563EB', '#DC2626', '#64748B'],
-                        borderRadius: 8
+                        backgroundColor: ['#B45309', '#047857', '#1D4ED8', '#B91C1C', '#475569'],
+                        borderRadius: 6
                     }]
                 },
                 options: {

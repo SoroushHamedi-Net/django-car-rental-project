@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load format_extras %}
 
 {% block title %}بررسی قرارداد {{ contract.contract_code }}{% endblock %}
 
@@ -8,66 +9,90 @@
     <nav aria-label="breadcrumb" class="mb-3">
         <ol class="breadcrumb small">
             <li class="breadcrumb-item"><a href="{% url 'rentals:manager_contracts_list' %}">مدیریت قراردادها</a></li>
-            <li class="breadcrumb-item active text-muted">بررسی قرارداد {{ contract.contract_code }}</li>
+            <li class="breadcrumb-item active text-muted wrap-anywhere" aria-current="page">قرارداد <span class="bidi-ltr">{{ contract.contract_code }}</span></li>
         </ol>
     </nav>
 
-    <div class="row g-4">
+    {% if conflicting_future_contracts %}
+        <div class="alert alert-warning rounded-3 small mb-3" role="alert">
+            <strong class="d-block mb-1"><i class="bi bi-exclamation-triangle-fill me-1" aria-hidden="true"></i>هشدار تعارض تعمیرگاه با رزرو آینده</strong>
+            این خودرو در وضعیت تعمیرگاه است اما قراردادهای تأییدشده آینده زیر همچنان فعال هستند و حذف یا لغو نشده‌اند:
+            <ul class="mb-0 mt-1 ps-3">
+                {% for c in conflicting_future_contracts %}
+                    <li><span class="bidi-ltr fw-bold">{{ c.contract_code }}</span> — <span class="bidi-ltr">{{ c.start_date|jalali }}</span> تا <span class="bidi-ltr">{{ c.end_date|jalali }}</span></li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    {% if overdue_return_conflicts %}
+        <div class="alert alert-warning rounded-3 small mb-3" role="alert">
+            <strong class="d-block mb-1"><i class="bi bi-clock-history me-1" aria-hidden="true"></i>هشدار تعارض بازگشت معوق با رزرو آینده</strong>
+            این خودرو دارای قرارداد سررسیدگذشته بدون ثبت بازگشت واقعی است، در حالی که رزروهای تأییدشده زیر برای تاریخ‌های آینده ثبت شده‌اند:
+            <ul class="mb-0 mt-1 ps-3">
+                {% for c in overdue_return_conflicts %}
+                    <li><span class="bidi-ltr fw-bold">{{ c.contract_code }}</span> — <span class="bidi-ltr">{{ c.start_date|jalali }}</span> تا <span class="bidi-ltr">{{ c.end_date|jalali }}</span></li>
+                {% endfor %}
+            </ul>
+        </div>
+    {% endif %}
+
+    <div class="row g-3 g-lg-4">
         <!-- Contract & Customer Info -->
-        <div class="col-lg-7">
-            <div class="card card-custom p-4 mb-4">
-                <div class="d-flex justify-content-between align-items-center mb-4 pb-3 border-bottom">
-                    <h4 class="fw-bold mb-0 heading-navy">اطلاعات قرارداد <span class="tabular-nums">{{ contract.contract_code }}</span></h4>
-                    <span class="badge badge-contract-{{ contract.status|lower }} px-3 py-2 fs-6 rounded-pill">
-                        {{ contract.get_status_display }}
-                    </span>
+        <div class="col-lg-7 min-w-0">
+            <div class="card card-custom p-3 p-md-4 mb-3">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 pb-3 border-bottom">
+                    <h1 class="h4 fw-bold mb-0 heading-navy wrap-anywhere">
+                        قرارداد <span class="tabular-nums bidi-ltr">{{ contract.contract_code }}</span>
+                    </h1>
+                    {% include 'partials/_status_badge.html' with kind='contract' status=contract.status label=contract.get_status_display is_expired=contract.is_expired_pending %}
                 </div>
 
-                <div class="row g-3 mb-4">
-                    <div class="col-md-6">
-                        <div class="p-3 bg-light border rounded-3 h-100">
-                            <h6 class="fw-bold mb-2 text-royal"><i class="bi bi-person-fill me-1"></i> اطلاعات متقاضی (مشتری)</h6>
-                            <div class="small mb-1"><strong>نام:</strong> {{ contract.customer.get_full_name|default:contract.customer.username }}</div>
-                            <div class="small mb-1"><strong>شماره همراه:</strong> <span class="tabular-nums" dir="ltr">{{ contract.customer.phone_number }}</span></div>
-                            <div class="small mb-1"><strong>ایمیل:</strong> <span dir="ltr">{{ contract.customer.email|default:"ثبت نشده" }}</span></div>
-                            <div class="small"><strong>کد ملی:</strong> <span class="tabular-nums">{{ contract.customer.national_code|default:"ثبت نشده" }}</span></div>
+                <div class="row g-3 mb-3">
+                    <div class="col-sm-6 min-w-0">
+                        <div class="p-3 bg-light rounded-3 h-100">
+                            <h2 class="h6 fw-bold mb-2 text-royal">اطلاعات متقاضی</h2>
+                            <div class="small mb-1 wrap-anywhere"><strong>نام:</strong> {{ contract.customer.get_full_name|default:contract.customer.username }}</div>
+                            <div class="small mb-1"><strong>شماره همراه:</strong> <span class="tabular-nums bidi-ltr">{{ contract.customer.phone_number }}</span></div>
+                            <div class="small mb-1 wrap-anywhere"><strong>ایمیل:</strong> <span class="bidi-ltr">{{ contract.customer.email|default:"ثبت نشده" }}</span></div>
+                            <div class="small"><strong>کد ملی:</strong> <span class="tabular-nums bidi-ltr">{{ contract.customer.national_code|default:"ثبت نشده" }}</span></div>
                         </div>
                     </div>
 
-                    <div class="col-md-6">
-                        <div class="p-3 bg-light border rounded-3 h-100">
-                            <h6 class="fw-bold mb-2 text-royal"><i class="bi bi-car-front-fill me-1"></i> مشخصات خودرو</h6>
-                            <div class="small mb-1"><strong>خودرو:</strong> {{ contract.car.brand.name }} {{ contract.car.model_name }}</div>
-                            <div class="small mb-1"><strong>سال ساخت:</strong> <span class="tabular-nums">{{ contract.car.year }}</span></div>
-                            <div class="small mb-1"><strong>وضعیت فعلی خودرو:</strong> {{ contract.car.get_status_display }}</div>
-                            <div class="small"><strong>محل تحویل:</strong> {{ contract.car.pickup_address }}</div>
+                    <div class="col-sm-6 min-w-0">
+                        <div class="p-3 bg-light rounded-3 h-100">
+                            <h2 class="h6 fw-bold mb-2 text-royal">مشخصات خودرو</h2>
+                            <div class="small mb-1 wrap-anywhere"><strong>خودرو:</strong> {{ contract.car.brand.name }} {{ contract.car.model_name }} (<span class="bidi-ltr">#{{ contract.car.pk }}</span>)</div>
+                            <div class="small mb-1"><strong>سال ساخت:</strong> <span class="tabular-nums">{{ contract.car.year|fa_digits }}</span></div>
+                            <div class="small mb-1"><strong>وضعیت فعلی:</strong> {{ contract.car.effective_status_display }}</div>
+                            <div class="small wrap-anywhere"><strong>محل تحویل:</strong> {{ contract.car.pickup_address|default:"ثبت نشده" }}</div>
                         </div>
                     </div>
                 </div>
 
-                <h6 class="fw-bold mb-3 text-royal"><i class="bi bi-calendar-range me-1"></i> جزئیات زمانی و مالی قرارداد</h6>
+                <h2 class="h6 fw-bold mb-2 text-royal">جزئیات زمانی و مالی قرارداد</h2>
                 <div class="table-responsive">
                     <table class="table table-bordered small mb-0">
                         <tbody>
                             <tr>
-                                <th class="table-light" style="width: 36%;">تاریخ تحویل (شروع):</th>
-                                <td class="tabular-nums">{{ contract.start_date }}</td>
+                                <th class="table-light" style="width: 42%;">تاریخ تحویل (شروع - شمسی):</th>
+                                <td class="tabular-nums"><span class="bidi-ltr">{{ contract.start_date|jalali }}</span></td>
                             </tr>
                             <tr>
-                                <th class="table-light">تاریخ عودت (پایان):</th>
-                                <td class="tabular-nums">{{ contract.end_date }}</td>
+                                <th class="table-light">تاریخ عودت (پایان - شمسی):</th>
+                                <td class="tabular-nums"><span class="bidi-ltr">{{ contract.end_date|jalali }}</span></td>
                             </tr>
                             <tr>
                                 <th class="table-light">مدت زمان اجاره:</th>
-                                <td class="tabular-nums">{{ contract.total_days }} روز</td>
+                                <td class="tabular-nums">{{ contract.total_days|fa_digits }} روز</td>
                             </tr>
                             <tr>
-                                <th class="table-light">نرخ روزانه در زمان عقد:</th>
-                                <td class="tabular-nums"><span class="price-num">{{ contract.daily_rate_snapshot }}</span> تومان</td>
+                                <th class="table-light">نرخ روزانه ثبت‌شده هنگام عقد:</th>
+                                <td class="tabular-nums">{{ contract.daily_rate_snapshot|toman }} تومان</td>
                             </tr>
                             <tr>
                                 <th class="table-light text-royal">مبلغ کل قرارداد:</th>
-                                <td class="fw-bold text-royal fs-5 tabular-nums"><span class="price-num">{{ contract.total_price }}</span> <span class="small fw-normal text-muted">تومان</span></td>
+                                <td class="fw-bold text-royal fs-6 tabular-nums">{{ contract.total_price|toman }} <span class="small fw-normal text-muted">تومان</span></td>
                             </tr>
                         </tbody>
                     </table>
@@ -75,94 +100,106 @@
             </div>
         </div>
 
-        <!-- Manager Decision Form -->
-        <div class="col-lg-5">
-            <div class="card card-custom p-4 sticky-panel">
-                <h5 class="fw-bold mb-3 d-flex align-items-center gap-2 heading-navy">
-                    <i class="bi bi-check-circle-fill text-emerald"></i> ثبت تصمیم مدیر
-                </h5>
+        <!-- Manager Decision / Return Form -->
+        <div class="col-lg-5 min-w-0">
+            <div class="card card-custom p-3 p-md-4 sticky-panel">
+                <h2 class="h5 fw-bold mb-3 heading-navy">ثبت تصمیم / بازگشت</h2>
 
                 {% if contract.status == 'PENDING' %}
-                <form method="post" novalidate id="decision-form">
-                    {% csrf_token %}
-
-                    {% if form.non_field_errors %}
-                        <div class="alert alert-danger small py-2 rounded-3">
-                            {% for error in form.non_field_errors %}
-                                <div>{{ error }}</div>
-                            {% endfor %}
+                    {% if is_self_request %}
+                        <div class="alert alert-danger small rounded-3 mb-3" role="alert">
+                            <strong>عدم امکان خودتأییدی:</strong> این درخواست توسط حساب کاربری خودتان ثبت شده است. مطابق سیاست استقلال تصمیم، مدیر دیگری باید آن را بررسی کند.
                         </div>
+                        <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-slate w-100 py-2">بازگشت به لیست قراردادها</a>
+                    {% else %}
+                        {% if contract.is_expired_pending %}
+                            <div class="alert alert-warning small rounded-3 mb-3" role="status">
+                                تاریخ شروع این درخواست گذشته است؛ امکان تأیید وجود ندارد، اما می‌توانید آن را با یادداشت رد و مختومه کنید.
+                            </div>
+                        {% endif %}
+                        <form method="post" novalidate id="decision-form" onsubmit="return confirm('آیا از ثبت نهایی این تصمیم برای قرارداد {{ contract.contract_code|escapejs }} اطمینان دارید؟');">
+                            {% csrf_token %}
+
+                            {% if form.non_field_errors %}
+                                <div class="alert alert-danger small py-2 rounded-3" role="alert">
+                                    {% for error in form.non_field_errors %}
+                                        <div>{{ error }}</div>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+
+                            <div class="mb-3">
+                                <label for="{{ form.status.id_for_label }}" class="form-label small fw-bold">{{ form.status.label }} <span class="text-danger">*</span></label>
+                                {{ form.status }}
+                                {% if form.status.errors %}
+                                    <div class="text-danger small mt-1">{{ form.status.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="{{ form.manager_note.id_for_label }}" class="form-label small fw-bold">{{ form.manager_note.label }}</label>
+                                {{ form.manager_note }}
+                                {% if form.manager_note.errors %}
+                                    <div class="text-danger small mt-1">{{ form.manager_note.errors.0 }}</div>
+                                {% endif %}
+                            </div>
+
+                            <div class="d-flex flex-column flex-sm-row justify-content-between gap-2 pt-2">
+                                <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-slate px-4">بازگشت</a>
+                                <button type="submit" id="decision-submit-btn" class="btn btn-primary px-4 py-2 fw-bold">
+                                    ثبت نهایی تصمیم
+                                </button>
+                            </div>
+                        </form>
                     {% endif %}
-
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ form.status.label }} <span class="text-danger">*</span></label>
-                        {{ form.status }}
-                        {% if form.status.errors %}
-                            <div class="text-danger small mt-1">{{ form.status.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ form.manager_note.label }}</label>
-                        {{ form.manager_note }}
-                        {% if form.manager_note.errors %}
-                            <div class="text-danger small mt-1">{{ form.manager_note.errors.0 }}</div>
-                        {% endif %}
-                    </div>
-
-                    <div class="trust-banner-emerald small p-3 mb-3">
-                        <i class="bi bi-shield-lock me-1 text-emerald"></i> در صورت «تأیید درخواست»، در بازه شروع فعال وضعیت خودرو به اجاره شده تغییر خواهد کرد.
-                    </div>
-
-                    <div class="d-flex justify-content-between gap-2 pt-2">
-                        <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-slate px-4">بازگشت</a>
-                        <button type="submit" id="decision-submit-btn" class="btn btn-emerald px-4 py-2 fw-bold shadow-sm">
-                            <i class="bi bi-save me-1"></i> ثبت نهایی تصمیم
-                        </button>
-                    </div>
-                </form>
                 {% elif contract.status == 'APPROVED' %}
                     {% if contract.manager_note %}
-                        <div class="p-3 bg-light border rounded-3 small mb-3">
+                        <div class="p-3 bg-light rounded-3 small mb-3 wrap-anywhere">
                             <strong>یادداشت ثبت‌شده مدیر:</strong>
-                            <p class="mb-0 mt-1 text-secondary">{{ contract.manager_note|linebreaksbr }}</p>
+                            <p class="mb-0 mt-1 text-body">{{ contract.manager_note|linebreaksbr }}</p>
                         </div>
                     {% endif %}
 
-                    <div class="alert bg-royal-tint border border-primary-subtle small rounded-3 mb-3">
-                        <i class="bi bi-car-front-fill text-royal me-1"></i>
-                        <strong>ثبت بازگشت خودرو و پایان قرارداد:</strong>
-                        پس از تحویل خودرو توسط مشتری و انجام بازرسی فنی، وضعیت نهایی خودرو را مشخص و قرارداد را ببندید.
-                    </div>
-
-                    <form method="post" action="{% url 'rentals:complete_rental' contract.pk %}" novalidate id="return-form">
-                        {% csrf_token %}
-
-                        <div class="mb-3">
-                            <label class="form-label small fw-bold">{{ return_form.car_status.label }} <span class="text-danger">*</span></label>
-                            {{ return_form.car_status }}
+                    {% if contract.can_complete %}
+                        <div class="alert bg-royal-tint border border-primary-subtle small rounded-3 mb-3">
+                            <strong>ثبت بازگشت واقعی خودرو:</strong>
+                            وضعیت خودرو پس از تحویل را به‌صورت صریح مشخص و قرارداد را ببندید. پایان تقویمی به‌تنهایی به معنی بازگشت واقعی نیست.
                         </div>
 
-                        <div class="mb-3">
-                            <label class="form-label small fw-bold">{{ return_form.manager_note.label }}</label>
-                            {{ return_form.manager_note }}
-                        </div>
+                        <form method="post" action="{% url 'rentals:complete_rental' contract.pk %}" novalidate id="return-form" onsubmit="return confirm('آیا از ثبت بازگشت واقعی خودرو و بستن قرارداد {{ contract.contract_code|escapejs }} اطمینان دارید؟');">
+                            {% csrf_token %}
 
-                        <div class="d-flex justify-content-between gap-2 pt-2">
-                            <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-slate px-4">بازگشت</a>
-                            <button type="submit" class="btn btn-primary px-4 py-2 fw-bold shadow-sm">
-                                <i class="bi bi-check2-all me-1"></i> ثبت بازگشت و پایان قرارداد
-                            </button>
+                            <div class="mb-3">
+                                <label for="{{ return_form.car_status.id_for_label }}" class="form-label small fw-bold">{{ return_form.car_status.label }} <span class="text-danger">*</span></label>
+                                {{ return_form.car_status }}
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="{{ return_form.manager_note.id_for_label }}" class="form-label small fw-bold">{{ return_form.manager_note.label }}</label>
+                                {{ return_form.manager_note }}
+                            </div>
+
+                            <div class="d-flex flex-column flex-sm-row justify-content-between gap-2 pt-2">
+                                <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-slate px-4">بازگشت</a>
+                                <button type="submit" class="btn btn-primary px-4 py-2 fw-bold">
+                                    ثبت بازگشت و پایان قرارداد
+                                </button>
+                            </div>
+                        </form>
+                    {% else %}
+                        <div class="alert alert-info small rounded-3 mb-3" role="status">
+                            زمان شروع این قرارداد (<span class="bidi-ltr">{{ contract.start_date|jalali }}</span>) هنوز فرا نرسیده است. ثبت بازگشت واقعی خودرو تنها از تاریخ شروع به بعد مجاز است.
                         </div>
-                    </form>
+                        <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-slate w-100 py-2">بازگشت به لیست قراردادها</a>
+                    {% endif %}
                 {% else %}
                     <div class="alert alert-secondary small mb-3 rounded-3">
-                        <i class="bi bi-info-circle me-1"></i> این قرارداد در وضعیت «{{ contract.get_status_display }}» نهایی شده است و دیگر قابل تغییر نیست.
+                        این قرارداد در وضعیت «{{ contract.get_status_display }}» نهایی شده است و قابل تغییر نیست.
                     </div>
                     {% if contract.manager_note %}
-                        <div class="p-3 bg-light border rounded-3 small mb-3">
+                        <div class="p-3 bg-light rounded-3 small mb-3 wrap-anywhere">
                             <strong>یادداشت ثبت‌شده مدیر:</strong>
-                            <p class="mb-0 mt-1 text-secondary">{{ contract.manager_note|linebreaksbr }}</p>
+                            <p class="mb-0 mt-1 text-body">{{ contract.manager_note|linebreaksbr }}</p>
                         </div>
                     {% endif %}
                     <a href="{% url 'rentals:manager_contracts_list' %}" class="btn btn-slate w-100 py-2">بازگشت به لیست قراردادها</a>
@@ -181,12 +218,13 @@
         if (!selectEl || !btnEl) return;
 
         function syncDecisionBtn() {
-            if (selectEl.value === 'REJECTED') {
-                btnEl.classList.remove('btn-emerald');
+            btnEl.classList.remove('btn-emerald', 'btn-soft-danger', 'btn-primary');
+            if (selectEl.value === 'APPROVED') {
+                btnEl.classList.add('btn-emerald');
+            } else if (selectEl.value === 'REJECTED') {
                 btnEl.classList.add('btn-soft-danger');
             } else {
-                btnEl.classList.remove('btn-soft-danger');
-                btnEl.classList.add('btn-emerald');
+                btnEl.classList.add('btn-primary');
             }
         }
         selectEl.addEventListener('change', syncDecisionBtn);

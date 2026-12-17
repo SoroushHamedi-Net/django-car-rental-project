@@ -2,7 +2,8 @@ import re
 from django import forms
 from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.core.exceptions import ValidationError
-from .models import CustomUser
+from django.db import transaction
+from .models import CustomUser, VerificationToken
 
 
 _DIGIT_TRANSLATION_TABLE = str.maketrans(
@@ -171,25 +172,33 @@ class ProfileUpdateForm(forms.ModelForm):
         return _validate_national_code(self.cleaned_data.get('national_code'))
 
     def save(self, commit=True):
-        old_email = (
-            CustomUser.objects.filter(pk=self.instance.pk).values_list('email', flat=True).first()
-            or ''
-        ).strip().lower()
-        old_phone = (
-            CustomUser.objects.filter(pk=self.instance.pk).values_list('phone_number', flat=True).first()
-            or ''
-        ).strip()
+        with transaction.atomic():
+            prev = (
+                CustomUser.objects.select_for_update()
+                .filter(pk=self.instance.pk)
+                .values('email', 'phone_number')
+                .first()
+            )
+            old_email = ((prev or {}).get('email') or '').strip().lower()
+            old_phone = ((prev or {}).get('phone_number') or '').strip()
 
-        user = super().save(commit=False)
-        new_email = (user.email or '').strip().lower()
-        new_phone = (user.phone_number or '').strip()
-        if new_email != old_email:
-            user.is_email_verified = False
-        if new_phone != old_phone:
-            user.is_phone_verified = False
+            user = super().save(commit=False)
+            new_email = (user.email or '').strip().lower()
+            new_phone = (user.phone_number or '').strip()
+            email_changed = new_email != old_email
+            phone_changed = new_phone != old_phone
 
-        if commit:
-            user.save()
+            if email_changed:
+                user.is_email_verified = False
+            if phone_changed:
+                user.is_phone_verified = False
+
+            if commit:
+                user.save()
+                if email_changed:
+                    VerificationToken.objects.for_user(user).by_type('EMAIL').filter(is_used=False).update(is_used=True)
+                if phone_changed:
+                    VerificationToken.objects.for_user(user).by_type('SMS').filter(is_used=False).update(is_used=True)
         return user
 
 

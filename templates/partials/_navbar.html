@@ -1,10 +1,14 @@
+{% load static %}
 <nav class="navbar navbar-expand-lg navbar-dark navbar-custom py-2 sticky-top">
     <div class="container">
         <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'core:home' %}">
             <span class="navbar-brand-mark">
-                <i class="bi bi-car-front-fill fs-5"></i>
+                <img src="{% static 'images/rentino-mark.svg' %}" alt="" width="34" height="34">
             </span>
-            <span>سامانه اجاره خودرو</span>
+            <span class="d-flex flex-column lh-sm">
+                <span>رنتینو</span>
+                <span class="rentino-subtitle d-none d-sm-inline">سامانه اجاره خودرو</span>
+            </span>
         </a>
 
         <button class="navbar-toggler border-0 shadow-none" type="button" data-bs-toggle="collapse" data-bs-target="#navbarContent" aria-controls="navbarContent" aria-expanded="false" aria-label="منو">

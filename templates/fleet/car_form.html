@@ -1,16 +1,16 @@
 {% extends 'base.html' %}
+{% load static format_extras %}
 
 {% block title %}{{ title }}{% endblock %}
 
 {% block extra_css %}
-<!-- Leaflet CSS for coordinate picker (Non-blocking with fallback) -->
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" media="print" onload="this.media='all';" onerror="_loadFallbackCss(this,'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css')" />
-<noscript><link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" /></noscript>
+<link rel="stylesheet" href="{% static 'vendor/leaflet/leaflet.min.css' %}" />
 <style>
     #map-picker {
-        height: 260px;
-        border-radius: 12px;
+        height: 250px;
+        border-radius: 10px;
         z-index: 1;
+        background-color: #F1F5F9;
     }
 </style>
 {% endblock %}
@@ -21,114 +21,156 @@
     <nav aria-label="breadcrumb" class="mb-3">
         <ol class="breadcrumb small">
             <li class="breadcrumb-item"><a href="{% url 'fleet:manager_car_list' %}">مدیریت ناوگان</a></li>
-            <li class="breadcrumb-item active text-muted">{{ title }}</li>
+            <li class="breadcrumb-item active text-muted" aria-current="page">{{ title }}</li>
         </ol>
     </nav>
 
-    <div class="card card-custom p-4 p-md-5 mx-auto" style="max-width: 920px;">
+    <div class="card card-custom p-3 p-md-4 mx-auto" style="max-width: 900px;">
         <div class="d-flex align-items-center gap-3 mb-4 pb-3 border-bottom">
-            <div class="trust-icon-royal">
-                <i class="bi bi-car-front-fill fs-4"></i>
-            </div>
+            <span class="trust-icon-royal" aria-hidden="true">
+                <i class="bi bi-car-front-fill fs-5"></i>
+            </span>
             <div>
-                <h3 class="fw-bold mb-0 heading-navy">{{ title }}</h3>
-                <p class="text-muted small mb-0">تکمیل مشخصات فنی، تعرفه روزانه و موقعیت جغرافیایی تحویل خودرو</p>
+                <h1 class="page-title mb-0">{{ title }}</h1>
+                <p class="text-muted small mb-0">تکمیل مشخصات فنی، نرخ روزانه و موقعیت تحویل خودرو</p>
             </div>
         </div>
 
         <form method="post" enctype="multipart/form-data" novalidate>
             {% csrf_token %}
+            {{ form.record_version }}
 
             {% if form.non_field_errors %}
-                <div class="alert alert-danger small rounded-3">
+                <div class="alert alert-danger small rounded-3" role="alert">
                     {% for error in form.non_field_errors %}
                         <div>{{ error }}</div>
                     {% endfor %}
                 </div>
             {% endif %}
 
+            {% if conflict_snapshot %}
+                <input type="hidden" name="conflict_pending" value="1">
+                <div class="alert alert-warning border border-warning rounded-3 small mb-4" id="car-conflict-box" role="alert">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                        <strong class="text-dark">
+                            <i class="bi bi-exclamation-triangle-fill text-warning me-1" aria-hidden="true"></i>
+                            مقادیر فعلی ثبت‌شده در سامانه (نسخه {{ conflict_snapshot.version|fa_digits }})
+                        </strong>
+                        <a href="{% url 'fleet:car_update' car.pk %}" class="btn btn-outline-primary btn-sm py-0 px-2">
+                            بارگذاری مجدد مقادیر فعلی سامانه
+                        </a>
+                    </div>
+                    <div class="row g-2 mb-2 tabular-nums">
+                        <div class="col-sm-4"><strong>مدل:</strong> {{ conflict_snapshot.brand_name }} {{ conflict_snapshot.model_name }}</div>
+                        <div class="col-sm-4"><strong>قیمت روزانه فعلی:</strong> {{ conflict_snapshot.daily_price|toman }} تومان</div>
+                        <div class="col-sm-4"><strong>ظرفیت فعلی:</strong> {{ conflict_snapshot.capacity|fa_digits }} نفر</div>
+                        <div class="col-sm-4"><strong>سال ساخت:</strong> {{ conflict_snapshot.year|fa_digits }}</div>
+                        <div class="col-sm-4"><strong>وضعیت فعلی:</strong> {{ conflict_snapshot.status_display }}</div>
+                        <div class="col-sm-12"><strong>آدرس تحویل فعلی:</strong> {{ conflict_snapshot.pickup_address|default:"—" }}</div>
+                    </div>
+                    <div class="form-check pt-2 border-top border-warning-subtle">
+                        {{ form.confirm_conflict_overwrite }}
+                        <label class="form-check-label fw-bold text-dark" for="{{ form.confirm_conflict_overwrite.id_for_label }}">
+                            {{ form.confirm_conflict_overwrite.label }}
+                        </label>
+                    </div>
+                    {% if form.confirm_conflict_overwrite.errors %}
+                        <div class="text-danger small mt-1">{{ form.confirm_conflict_overwrite.errors.0 }}</div>
+                    {% endif %}
+                </div>
+            {% endif %}
+
             <div class="row g-3">
                 <div class="col-md-6">
-                    <label class="form-label small fw-bold">{{ form.brand.label }} <span class="text-danger">*</span></label>
+                    <label for="{{ form.brand.id_for_label }}" class="form-label small fw-bold">{{ form.brand.label }} <span class="text-danger">*</span></label>
                     {{ form.brand }}
                     {% if form.brand.errors %}<div class="text-danger small mt-1">{{ form.brand.errors.0 }}</div>{% endif %}
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label small fw-bold">{{ form.model_name.label }} <span class="text-danger">*</span></label>
+                    <label for="{{ form.model_name.id_for_label }}" class="form-label small fw-bold">{{ form.model_name.label }} <span class="text-danger">*</span></label>
                     {{ form.model_name }}
                     {% if form.model_name.errors %}<div class="text-danger small mt-1">{{ form.model_name.errors.0 }}</div>{% endif %}
                 </div>
 
                 <div class="col-md-4">
-                    <label class="form-label small fw-bold">{{ form.year.label }} <span class="text-danger">*</span></label>
+                    <label for="{{ form.year.id_for_label }}" class="form-label small fw-bold">{{ form.year.label }} <span class="text-danger">*</span></label>
                     {{ form.year }}
                     {% if form.year.errors %}<div class="text-danger small mt-1">{{ form.year.errors.0 }}</div>{% endif %}
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label small fw-bold">{{ form.daily_price.label }} <span class="text-danger">*</span></label>
+                    <label for="{{ form.daily_price.id_for_label }}" class="form-label small fw-bold">{{ form.daily_price.label }} <span class="text-danger">*</span></label>
                     {{ form.daily_price }}
                     {% if form.daily_price.errors %}<div class="text-danger small mt-1">{{ form.daily_price.errors.0 }}</div>{% endif %}
                 </div>
                 <div class="col-md-4">
-                    <label class="form-label small fw-bold">{{ form.capacity.label }} <span class="text-danger">*</span></label>
+                    <label for="{{ form.capacity.id_for_label }}" class="form-label small fw-bold">{{ form.capacity.label }} <span class="text-danger">*</span></label>
                     {{ form.capacity }}
                     {% if form.capacity.errors %}<div class="text-danger small mt-1">{{ form.capacity.errors.0 }}</div>{% endif %}
                 </div>
 
                 <div class="col-12">
-                    <label class="form-label small fw-bold">{{ form.status.label }} <span class="text-danger">*</span></label>
+                    <label for="{{ form.status.id_for_label }}" class="form-label small fw-bold">{{ form.status.label }} <span class="text-danger">*</span></label>
                     {{ form.status }}
                     {% if form.status.errors %}<div class="text-danger small mt-1">{{ form.status.errors.0 }}</div>{% endif %}
                 </div>
 
                 <div class="col-12">
-                    <label class="form-label small fw-bold">{{ form.features.label }}</label>
+                    <label for="{{ form.features.id_for_label }}" class="form-label small fw-bold">{{ form.features.label }}</label>
                     {{ form.features }}
+                    <div class="form-text small">موارد را با ویرگول فارسی «،» یا هر مورد در یک خط جدید بنویسید تا در کارت خودرو به‌درستی خلاصه شوند.</div>
                     {% if form.features.errors %}<div class="text-danger small mt-1">{{ form.features.errors.0 }}</div>{% endif %}
                 </div>
 
                 <div class="col-12">
-                    <label class="form-label small fw-bold">{{ form.pickup_address.label }} <span class="text-danger">*</span></label>
+                    <label for="{{ form.pickup_address.id_for_label }}" class="form-label small fw-bold">{{ form.pickup_address.label }} <span class="text-danger">*</span></label>
                     {{ form.pickup_address }}
                     {% if form.pickup_address.errors %}<div class="text-danger small mt-1">{{ form.pickup_address.errors.0 }}</div>{% endif %}
                 </div>
 
-                <!-- Coordinates Picker -->
+                <!-- Optional Coordinates Picker -->
                 <div class="col-md-6">
-                    <label class="form-label small fw-bold">{{ form.latitude.label }}</label>
+                    <label for="{{ form.latitude.id_for_label }}" class="form-label small fw-bold">{{ form.latitude.label }}</label>
                     {{ form.latitude }}
+                    {% if form.latitude.errors %}<div class="text-danger small mt-1">{{ form.latitude.errors.0 }}</div>{% endif %}
                 </div>
                 <div class="col-md-6">
-                    <label class="form-label small fw-bold">{{ form.longitude.label }}</label>
+                    <label for="{{ form.longitude.id_for_label }}" class="form-label small fw-bold">{{ form.longitude.label }}</label>
                     {{ form.longitude }}
+                    {% if form.longitude.errors %}<div class="text-danger small mt-1">{{ form.longitude.errors.0 }}</div>{% endif %}
                 </div>
 
                 <div class="col-12">
                     <div class="p-3 bg-light border rounded-3">
-                        <small class="text-muted mb-2 d-block">
-                            <i class="bi bi-info-circle text-royal me-1"></i> با کلیک بر روی نقشه یا جابه‌جایی نشانگر می‌توانید مختصات دقیق تحویل خودرو را مشخص کنید:
-                        </small>
-                        <div id="map-picker"></div>
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <small class="text-muted">
+                                با کلیک روی نقشه می‌توانید مختصات تحویل را ثبت کنید. اگر موقعیتی روی نقشه نزنید، مختصات خالی ذخیره می‌شود.
+                            </small>
+                            <button type="button" id="clear-coords-btn" class="btn btn-slate btn-sm py-0 px-2">پاک کردن مختصات</button>
+                        </div>
+                        <div id="map-picker" role="region" aria-label="انتخابگر مختصات محل تحویل روی نقشه"></div>
+                        <div id="map-picker-offline" class="alert alert-warning small py-2 mt-2 mb-0 d-none" role="status">
+                            کاشی‌های نقشه آنلاین بارگذاری نشدند؛ می‌توانید مختصات عددی را مستقیماً در فیلدهای بالا وارد کنید.
+                        </div>
                     </div>
                 </div>
 
                 <div class="col-12">
-                    <label class="form-label small fw-bold">{{ form.image.label }}</label>
+                    <label for="{{ form.image.id_for_label }}" class="form-label small fw-bold">{{ form.image.label }}</label>
                     {{ form.image }}
                     {% if form.image.errors %}<div class="text-danger small mt-1">{{ form.image.errors.0 }}</div>{% endif %}
-                    {% if car and car.image %}
+                    {% if car and car.display_image_url %}
                         <div class="mt-2 p-2 bg-light rounded-3 border d-inline-block">
                             <small class="text-muted d-block mb-1">تصویر فعلی:</small>
-                            <img src="{{ car.image.url }}" alt="car image" class="rounded object-fit-cover" width="140" height="90">
+                            <img src="{{ car.display_image_url }}" alt="{{ car.brand.name }} {{ car.model_name }}" class="rounded object-fit-cover" width="140" height="90">
                         </div>
                     {% endif %}
                 </div>
             </div>
 
-            <div class="d-flex justify-content-between mt-4 pt-3 border-top">
+            <div class="d-flex flex-wrap justify-content-between gap-2 mt-4 pt-3 border-top">
                 <a href="{% url 'fleet:manager_car_list' %}" class="btn btn-slate px-4">انصراف</a>
-                <button type="submit" class="btn btn-primary px-4 py-2 fw-bold shadow-sm">
-                    <i class="bi bi-check2-circle me-1"></i> ذخیره اطلاعات خودرو
+                <button type="submit" class="btn btn-primary px-4 py-2 fw-bold">
+                    <i class="bi bi-check2-circle me-1" aria-hidden="true"></i> ذخیره اطلاعات خودرو
                 </button>
             </div>
         </form>
@@ -137,51 +179,92 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js" defer onerror="_loadFallbackJs('https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js', initMapPicker)"></script>
+<script src="{% static 'vendor/leaflet/leaflet.min.js' %}" defer></script>
 <script>
     function initMapPicker() {
-        if (typeof L === 'undefined') return;
         var mapEl = document.getElementById('map-picker');
-        if (!mapEl || mapEl.dataset.mapInit) return;
-        mapEl.dataset.mapInit = '1';
-
+        var offlineNote = document.getElementById('map-picker-offline');
+        var clearBtn = document.getElementById('clear-coords-btn');
         var latInput = document.getElementById('id_latitude');
         var lngInput = document.getElementById('id_longitude');
+        if (!mapEl || !latInput || !lngInput || mapEl.dataset.mapInit) return;
 
-        var initialLat = parseFloat(latInput.value) || 35.6892;
-        var initialLng = parseFloat(lngInput.value) || 51.3890;
-
-        var map = L.map('map-picker').setView([initialLat, initialLng], 12);
-
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            attribution: '© OpenStreetMap'
-        }).addTo(map);
-
-        var marker = L.marker([initialLat, initialLng], {draggable: true}).addTo(map);
-        marker.bindPopup('<div dir="rtl" class="small fw-bold">محل تحویل خودرو (برای تغییر جابه‌جا کنید)</div>');
-
-        function updateInputs(pos) {
-            latInput.value = pos.lat.toFixed(4);
-            lngInput.value = pos.lng.toFixed(4);
+        if (clearBtn) {
+            clearBtn.addEventListener('click', function () {
+                latInput.value = '';
+                lngInput.value = '';
+                if (marker && map) {
+                    map.removeLayer(marker);
+                    marker = null;
+                }
+            });
         }
 
-        function syncMarkerFromInputs() {
-            var newLat = parseFloat(latInput.value);
-            var newLng = parseFloat(lngInput.value);
-            if (!Number.isNaN(newLat) && !Number.isNaN(newLng) && newLat >= -90 && newLat <= 90 && newLng >= -180 && newLng <= 180) {
-                marker.setLatLng([newLat, newLng]);
-                map.panTo([newLat, newLng]);
+        if (typeof L === 'undefined') {
+            if (offlineNote) offlineNote.classList.remove('d-none');
+            return;
+        }
+        mapEl.dataset.mapInit = '1';
+
+        function parseCoord(val) {
+            var trimmed = String(val || '').trim();
+            if (trimmed === '') return null;
+            var n = Number(trimmed);
+            return Number.isFinite(n) ? n : null;
+        }
+
+        var existingLat = parseCoord(latInput.value);
+        var existingLng = parseCoord(lngInput.value);
+        var hasExisting = existingLat !== null && existingLng !== null;
+
+        // مرکز اولیه نقشه فقط برای نمای دیداری است و تا کلیک مدیر در فیلدها نوشته نمی‌شود
+        var viewLat = hasExisting ? existingLat : 35.6892;
+        var viewLng = hasExisting ? existingLng : 51.3890;
+
+        var map = L.map('map-picker').setView([viewLat, viewLng], hasExisting ? 13 : 11);
+        var tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© OpenStreetMap contributors'
+        }).addTo(map);
+        tileLayer.on('tileerror', function () {
+            if (offlineNote) offlineNote.classList.remove('d-none');
+        });
+
+        var marker = null;
+        function ensureMarker(lat, lng) {
+            if (marker) {
+                marker.setLatLng([lat, lng]);
+            } else {
+                marker = L.marker([lat, lng], {draggable: true}).addTo(map);
+                marker.bindPopup('<div dir="rtl" class="small fw-bold">محل تحویل خودرو</div>');
+                marker.on('dragend', function () {
+                    var pos = marker.getLatLng();
+                    latInput.value = pos.lat.toFixed(4);
+                    lngInput.value = pos.lng.toFixed(4);
+                });
             }
         }
 
-        map.on('click', function(e) {
-            marker.setLatLng(e.latlng);
-            updateInputs(e.latlng);
+        if (hasExisting) {
+            ensureMarker(existingLat, existingLng);
+        }
+
+        map.on('click', function (e) {
+            ensureMarker(e.latlng.lat, e.latlng.lng);
+            latInput.value = e.latlng.lat.toFixed(4);
+            lngInput.value = e.latlng.lng.toFixed(4);
         });
 
-        marker.on('dragend', function() {
-            updateInputs(marker.getLatLng());
-        });
+        function syncMarkerFromInputs() {
+            var newLat = parseCoord(latInput.value);
+            var newLng = parseCoord(lngInput.value);
+            if (newLat !== null && newLng !== null && newLat >= -90 && newLat <= 90 && newLng >= -180 && newLng <= 180) {
+                ensureMarker(newLat, newLng);
+                map.panTo([newLat, newLng]);
+            } else if (newLat === null && newLng === null && marker) {
+                map.removeLayer(marker);
+                marker = null;
+            }
+        }
 
         latInput.addEventListener('change', syncMarkerFromInputs);
         lngInput.addEventListener('change', syncMarkerFromInputs);

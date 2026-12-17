@@ -93,23 +93,21 @@ class RentalWorkflowTests(TestCase):
             end_date=today + timedelta(days=5),
             status='PENDING',
         )
-        request = self.factory.post(
+        self.client.force_login(self.customer2)
+        resp = self.client.post(
             reverse('rentals:create_request', args=[self.car.pk]),
             data={
                 'start_date': (today + timedelta(days=3)).isoformat(),
                 'end_date': (today + timedelta(days=6)).isoformat(),
             },
         )
-        SessionMiddleware(lambda r: None).process_request(request)
-        request.session.save()
-        MessageMiddleware(lambda r: None).process_request(request)
-        request.user = self.customer2
-
-        resp = create_rental_request_view(request, car_id=self.car.pk)
-        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.status_code, 302)
+        self.assertTrue(resp.url.startswith(f"{reverse('fleet:car_detail', args=[self.car.pk])}?qflow="))
+        follow_resp = self.client.get(resp.url)
+        self.assertEqual(follow_resp.status_code, 200)
         self.assertIn(
             'این خودرو در بازه زمانی انتخابی قبلاً رزرو شده است',
-            resp.content.decode('utf-8'),
+            follow_resp.content.decode('utf-8'),
         )
 
     def test_future_approval_keeps_car_available_while_active_approval_marks_rented(self):
@@ -168,7 +166,7 @@ class RentalWorkflowTests(TestCase):
         started.refresh_from_db()
         self.assertEqual(started.status, 'APPROVED')
 
-        # لغو قرارداد آینده‌ای که خودرو در وضعیت RENTED مانده باید خودرو را آزاد کند
+        # لغو قرارداد آینده‌ای نباید باعث خطا شود و خودرو پس از ثبت بازگشت واقعی آزاد می‌شود
         future = RentalContract.objects.create(
             customer=self.customer1,
             car=self.car,
@@ -176,8 +174,12 @@ class RentalWorkflowTests(TestCase):
             end_date=today + timedelta(days=7),
             status='APPROVED',
         )
-        started.status = 'COMPLETED'
-        started.save()
+        self.client.force_login(self.manager)
+        self.client.post(
+            reverse('rentals:complete_rental', args=[started.pk]),
+            data={'car_status': 'AVAILABLE', 'manager_note': 'بازگشت واقعی'},
+        )
+        self.client.force_login(self.customer1)
 
         self.client.post(reverse('rentals:cancel_request', args=[future.pk]))
         future.refresh_from_db()
@@ -278,8 +280,13 @@ class RentalWorkflowTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertTrue(form.non_field_errors())
 
-    def test_sync_car_status_runs_automatically_on_contract_save(self):
+    def test_contract_save_has_no_car_status_or_price_side_effects_and_explicit_sync_works(self):
+        """
+        تغییر رفتار عمدی (#19): save() قرارداد دیگر وضعیت خودرو را به‌صورت خودکار تغییر نمی‌دهد
+        و ویرایش یادداشت نرخ تاریخی را بازنویسی نمی‌کند؛ همگام‌سازی صریح همچنان در دسترس است.
+        """
         today = timezone.localdate()
+        original_price = self.car.daily_price
         contract = RentalContract.objects.create(
             customer=self.customer1,
             car=self.car,
@@ -288,12 +295,22 @@ class RentalWorkflowTests(TestCase):
             status='APPROVED',
         )
         self.car.refresh_from_db()
-        self.assertEqual(self.car.status, 'RENTED')
-
-        contract.status = 'COMPLETED'
-        contract.save()
-        self.car.refresh_from_db()
         self.assertEqual(self.car.status, 'AVAILABLE')
+        self.assertEqual(self.car.effective_status, 'RENTED')
+
+        # تغییر قیمت خودرو و ویرایش یادداشت قرارداد نباید نرخ تاریخی را تغییر دهد
+        self.car.daily_price = original_price + 1000000
+        self.car.save(update_fields=['daily_price'])
+        contract.manager_note = 'یادداشت جدید بدون تغییر نرخ'
+        contract.save()
+        contract.refresh_from_db()
+        self.assertEqual(contract.daily_rate_snapshot, original_price)
+        self.assertEqual(contract.total_price, original_price * 2)
+
+        # همگام‌سازی صریح وضعیت خودرو همچنان کار می‌کند
+        RentalContract.sync_car_status(self.car)
+        self.car.refresh_from_db()
+        self.assertEqual(self.car.status, 'RENTED')
 
     def test_cannot_approve_past_start_pending_contract_and_form_stays_pending(self):
         today = timezone.localdate()
@@ -338,7 +355,7 @@ class RentalWorkflowTests(TestCase):
             status='APPROVED',
         )
         self.car.refresh_from_db()
-        self.assertEqual(self.car.status, 'RENTED')
+        self.assertEqual(self.car.effective_status, 'RENTED')
 
         self.client.force_login(self.manager)
         complete_url = reverse('rentals:complete_rental', args=[active.pk])
@@ -475,12 +492,19 @@ class RentalPhase3ManagerAndLoggingTests(TestCase):
         today = timezone.localdate()
         self.client.force_login(self.customer1)
 
+        import re as std_re
+        detail_html = self.client.get(reverse('fleet:car_detail', args=[self.car.pk])).content.decode('utf-8')
+        qt_match = std_re.search(r'name="quote_token"\s+value="([^"]+)"', detail_html)
+        self.assertIsNotNone(qt_match)
+
         with self.assertLogs('rentals', level='INFO') as cm_create:
             resp = self.client.post(
                 reverse('rentals:create_request', args=[self.car.pk]),
                 data={
                     'start_date': (today + timedelta(days=2)).isoformat(),
                     'end_date': (today + timedelta(days=4)).isoformat(),
+                    'expected_daily_rate': str(int(self.car.daily_price)),
+                    'quote_token': qt_match.group(1),
                 },
             )
         self.assertEqual(resp.status_code, 302)
@@ -503,7 +527,7 @@ class RentalPhase3ManagerAndLoggingTests(TestCase):
 
         with self.assertLogs('rentals', level='WARNING') as cm_overlap:
             overlap_resp = create_rental_request_view(overlap_req, car_id=self.car.pk)
-        self.assertEqual(overlap_resp.status_code, 200)
+        self.assertEqual(overlap_resp.status_code, 302)
         self.assertIn('Rental request form rejected', '\n'.join(cm_overlap.output))
 
         # تلاش مشتری دیگر برای لغو قرارداد باید 403 برگرداند و در لاگ امنیتی ثبت شود
@@ -554,35 +578,47 @@ class RentalPhase4NotificationsAjaxPaginationPermissionsTests(TestCase):
         today = timezone.localdate()
         self.client.force_login(self.customer)
 
-        # ۱. ثبت درخواست -> PENDING
-        self.client.post(
-            reverse('rentals:create_request', args=[self.car.pk]),
-            data={
-                'start_date': (today + timedelta(days=1)).isoformat(),
-                'end_date': (today + timedelta(days=4)).isoformat(),
-            },
-        )
+        import re as std_re
+        detail_html = self.client.get(reverse('fleet:car_detail', args=[self.car.pk])).content.decode('utf-8')
+        qt_match = std_re.search(r'name="quote_token"\s+value="([^"]+)"', detail_html)
+        self.assertIsNotNone(qt_match)
+
+        # ۱. ثبت درخواست -> PENDING (اعلان فقط پس از commit؛ SMS شبیه‌سازی‌شده با is_sent=False)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(
+                reverse('rentals:create_request', args=[self.car.pk]),
+                data={
+                    'start_date': (today + timedelta(days=1)).isoformat(),
+                    'end_date': (today + timedelta(days=4)).isoformat(),
+                    'expected_daily_rate': str(int(self.car.daily_price)),
+                    'quote_token': qt_match.group(1),
+                },
+            )
         contract1 = RentalContract.objects.for_customer(self.customer).first()
         self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('EMAIL').sent().count(), 1)
-        self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('SMS').sent().count(), 1)
+        self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('SMS').simulated().count(), 1)
+        self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('SMS').sent().count(), 0)
 
         # ۲. تایید مدیر -> APPROVED (شامل آدرس تحویل در متن ایمیل)
         self.client.force_login(self.manager)
-        self.client.post(
-            reverse('rentals:manager_contract_review', args=[contract1.pk]),
-            data={'status': 'APPROVED', 'manager_note': 'مدارک کامل است'},
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(
+                reverse('rentals:manager_contract_review', args=[contract1.pk]),
+                data={'status': 'APPROVED', 'manager_note': 'مدارک کامل است'},
+            )
         self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('EMAIL').sent().count(), 2)
-        self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('SMS').sent().count(), 2)
+        self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('SMS').simulated().count(), 2)
         self.assertIn(self.car.pickup_address, mail.outbox[-1].body)
 
-        # ۳. بازگشت خودرو -> COMPLETED
-        self.client.post(
-            reverse('rentals:complete_rental', args=[contract1.pk]),
-            data={'car_status': 'AVAILABLE', 'manager_note': 'تحویل بدون خسارت'},
-        )
+        # ۳. بازگشت خودرو -> COMPLETED (با تاریخ شروع امروز تا قانون بازگشت پیش از شروع رعایت شود)
+        RentalContract.objects.filter(pk=contract1.pk).update(start_date=today)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(
+                reverse('rentals:complete_rental', args=[contract1.pk]),
+                data={'car_status': 'AVAILABLE', 'manager_note': 'تحویل بدون خسارت'},
+            )
         self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('EMAIL').sent().count(), 3)
-        self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('SMS').sent().count(), 3)
+        self.assertEqual(NotificationLog.objects.for_user(self.customer).by_channel('SMS').simulated().count(), 3)
 
         # ۴. رد درخواست -> REJECTED (شامل manager_note)
         contract2 = RentalContract.objects.create(
@@ -592,10 +628,11 @@ class RentalPhase4NotificationsAjaxPaginationPermissionsTests(TestCase):
             end_date=today + timedelta(days=8),
             status='PENDING',
         )
-        self.client.post(
-            reverse('rentals:manager_contract_review', args=[contract2.pk]),
-            data={'status': 'REJECTED', 'manager_note': 'نقص مدرک گواهینامه'},
-        )
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(
+                reverse('rentals:manager_contract_review', args=[contract2.pk]),
+                data={'status': 'REJECTED', 'manager_note': 'نقص مدرک گواهینامه'},
+            )
         self.assertIn('نقص مدرک گواهینامه', mail.outbox[-1].body)
 
         # ۵. لغو توسط مشتری -> CANCELLED
@@ -607,7 +644,8 @@ class RentalPhase4NotificationsAjaxPaginationPermissionsTests(TestCase):
             status='PENDING',
         )
         self.client.force_login(self.customer)
-        self.client.post(reverse('rentals:cancel_request', args=[contract3.pk]))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('rentals:cancel_request', args=[contract3.pk]))
         self.assertTrue(
             NotificationLog.objects.for_user(self.customer).filter(subject__icontains='لغو').exists()
         )

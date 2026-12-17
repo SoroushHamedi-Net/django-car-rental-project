@@ -1,112 +1,129 @@
 {% extends 'base.html' %}
+{% load format_extras %}
 
 {% block title %}ناوگان خودروها{% endblock %}
 
 {% block content %}
 <div class="container py-4">
     <!-- Page Header -->
-    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 pb-3 border-bottom">
+    <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-3 pb-2 border-bottom gap-2">
         <div>
-            <h2 class="fw-bold mb-1 heading-navy">ناوگان خودروهای سامانه</h2>
-            <p class="text-muted mb-0">خودروی مورد نظر خود را بر اساس برند، محدوده قیمت، ظرفیت و تاریخ دلخواه پیدا و رزرو کنید.</p>
+            <h1 class="page-title">ناوگان خودروهای سامانه</h1>
+            <p class="text-muted small mb-0">فیلتر بر اساس برند، مدل، محدوده قیمت، ظرفیت و تاریخ شمسی (شروع تا پایان).</p>
         </div>
-        <div class="mt-3 mt-md-0">
-            <span id="results-count-badge" class="badge bg-royal-tint fs-6 px-3 py-2 rounded-pill tabular-nums border border-primary-subtle">
-                {{ total_results }} خودرو یافت شد
+        <div class="d-flex align-items-center gap-2">
+            <span id="results-count-badge" class="badge bg-royal-tint fs-6 px-3 py-2 rounded-pill tabular-nums border border-primary-subtle" aria-live="polite">
+                {{ total_results|fa_digits }} خودرو یافت شد
             </span>
         </div>
     </div>
 
-    <div class="row g-4">
-        <!-- Sticky Filter Sidebar (Right in RTL) -->
+    <div class="row g-3">
+        <!-- Collapsible Filter Sidebar on Mobile, Always Open on Desktop -->
         <div class="col-lg-3">
-            <div class="card card-custom p-4 sticky-panel">
-                <h5 class="fw-bold mb-3 d-flex align-items-center gap-2 heading-navy">
-                    <i class="bi bi-sliders2 text-royal"></i> فیلتر پیشرفته
-                </h5>
-                <form method="get" id="fleet-filter-form">
-                    <input type="hidden" name="view" id="filter-view-input" value="{{ view_mode }}">
-                    <input type="hidden" name="sort" id="filter-sort-input" value="{{ sort_by }}">
+            <div class="d-lg-none mb-2">
+                <button class="btn btn-outline-primary w-100 d-flex justify-content-between align-items-center"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#fleet-filter-collapse"
+                        aria-expanded="{% if form_is_invalid %}true{% else %}false{% endif %}"
+                        aria-controls="fleet-filter-collapse">
+                    <span><i class="bi bi-sliders2 me-1" aria-hidden="true"></i> فیلترهای جستجو</span>
+                    {% if has_active_filters %}
+                        <span class="badge bg-primary rounded-pill">فیلتر فعال</span>
+                    {% endif %}
+                </button>
+            </div>
 
-                    {% if form.non_field_errors %}
-                        <div class="alert alert-danger small py-2 rounded-3">
+            <div class="collapse d-lg-block {% if form_is_invalid %}show{% endif %}" id="fleet-filter-collapse">
+                <div class="card card-custom p-3 sticky-panel">
+                    <h2 class="h6 fw-bold mb-3 d-flex align-items-center gap-2 heading-navy">
+                        <i class="bi bi-sliders2 text-royal" aria-hidden="true"></i> فیلتر خودروها
+                    </h2>
+                    <form method="get" id="fleet-filter-form" novalidate>
+                        <input type="hidden" name="view" id="filter-view-input" value="{{ view_mode }}">
+                        <input type="hidden" name="sort" id="filter-sort-input" value="{{ sort_by }}">
+
+                        <div id="filter-client-error" class="alert alert-danger small py-2 rounded-3 {% if not form.non_field_errors %}d-none{% endif %}" role="alert">
                             {% for error in form.non_field_errors %}
                                 <div>{{ error }}</div>
                             {% endfor %}
                         </div>
-                    {% endif %}
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ form.brand.label }}</label>
-                        {{ form.brand }}
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ form.model_query.label }}</label>
-                        {{ form.model_query }}
-                    </div>
 
-                    <!-- Interactive Price Range Filter -->
-                    <div class="mb-3 p-3 rounded-3 bg-light border">
-                        <div class="d-flex justify-content-between align-items-center mb-2">
-                            <label class="form-label small fw-bold mb-0">محدوده کرایه روزانه</label>
-                            <span id="price-range-label" class="small fw-bold text-royal tabular-nums">
-                                {% if form.max_price.value %}تا <span class="price-num">{{ form.max_price.value }}</span> تومان{% else %}همه قیمت‌ها{% endif %}
-                            </span>
+                        <div class="mb-2">
+                            <label for="{{ form.brand.id_for_label }}" class="form-label small fw-bold mb-1">{{ form.brand.label }}</label>
+                            {{ form.brand }}
                         </div>
-                        <input type="range"
-                               class="form-range mb-2"
-                               id="max-price-slider"
-                               min="{{ min_price_bound }}"
-                               max="{{ max_price_bound }}"
-                               step="50000"
-                               value="{{ form.max_price.value|default:max_price_bound }}">
-                        <div class="row g-2">
-                            <div class="col-6">
-                                <label class="form-label text-muted mb-1" style="font-size: 0.75rem;">حداقل (تومان)</label>
-                                {{ form.min_price }}
-                            </div>
-                            <div class="col-6">
-                                <label class="form-label text-muted mb-1" style="font-size: 0.75rem;">حداکثر (تومان)</label>
-                                {{ form.max_price }}
-                            </div>
+                        <div class="mb-2">
+                            <label for="{{ form.model_query.id_for_label }}" class="form-label small fw-bold mb-1">{{ form.model_query.label }}</label>
+                            {{ form.model_query }}
                         </div>
-                        {% if form.min_price.errors %}<div class="text-danger small mt-1">{{ form.min_price.errors.0 }}</div>{% endif %}
-                        {% if form.max_price.errors %}<div class="text-danger small mt-1">{{ form.max_price.errors.0 }}</div>{% endif %}
-                    </div>
 
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ form.capacity.label }}</label>
-                        {{ form.capacity }}
-                        {% if form.capacity.errors %}<div class="text-danger small mt-1">{{ form.capacity.errors.0 }}</div>{% endif %}
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ form.start_date.label }}</label>
-                        {{ form.start_date }}
-                        {% if form.start_date.errors %}<div class="text-danger small mt-1">{{ form.start_date.errors.0 }}</div>{% endif %}
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold">{{ form.end_date.label }}</label>
-                        {{ form.end_date }}
-                        {% if form.end_date.errors %}<div class="text-danger small mt-1">{{ form.end_date.errors.0 }}</div>{% endif %}
-                    </div>
+                        <!-- Interactive Price Range Filter -->
+                        <div class="mb-2 pt-2 border-top">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label for="max-price-slider" class="form-label small fw-bold mb-0">محدوده کرایه روزانه</label>
+                                <span id="price-range-label" class="small fw-bold text-royal tabular-nums">
+                                    {% if form.max_price.value %}تا {{ form.max_price.value|toman }} تومان{% else %}همه قیمت‌ها{% endif %}
+                                </span>
+                            </div>
+                            <input type="range"
+                                   class="form-range mb-2"
+                                   id="max-price-slider"
+                                   aria-label="اسلایدر حداکثر قیمت روزانه"
+                                   min="{{ min_price_bound }}"
+                                   max="{{ max_price_bound }}"
+                                   step="50000"
+                                   value="{{ form.max_price.value|default:max_price_bound }}">
+                            <div class="row g-2">
+                                <div class="col-12">
+                                    <label for="{{ form.min_price.id_for_label }}" class="form-label text-muted mb-1" style="font-size: 0.75rem;">حداقل (تومان)</label>
+                                    {{ form.min_price }}
+                                </div>
+                                <div class="col-12">
+                                    <label for="{{ form.max_price.id_for_label }}" class="form-label text-muted mb-1" style="font-size: 0.75rem;">حداکثر (تومان)</label>
+                                    {{ form.max_price }}
+                                </div>
+                            </div>
+                            <div id="err-min_price" class="text-danger small mt-1 {% if not form.min_price.errors %}d-none{% endif %}">{{ form.min_price.errors.0|default:'' }}</div>
+                            <div id="err-max_price" class="text-danger small mt-1 {% if not form.max_price.errors %}d-none{% endif %}">{{ form.max_price.errors.0|default:'' }}</div>
+                        </div>
 
-                    <div class="d-grid gap-2 mt-4">
-                        <button type="submit" class="btn btn-primary fw-bold py-2">
-                            <i class="bi bi-funnel me-1"></i> اعمال فیلترها
-                        </button>
-                        <a href="{% url 'fleet:car_list' %}?clear_search=1" class="btn btn-slate btn-sm py-2">
-                            پاک کردن فیلترها
-                        </a>
-                    </div>
-                </form>
+                        <div class="mb-2">
+                            <label for="{{ form.capacity.id_for_label }}" class="form-label small fw-bold mb-1">{{ form.capacity.label }}</label>
+                            {{ form.capacity }}
+                            <div id="err-capacity" class="text-danger small mt-1 {% if not form.capacity.errors %}d-none{% endif %}">{{ form.capacity.errors.0|default:'' }}</div>
+                        </div>
+                        <div class="mb-2">
+                            <label for="{{ form.start_date.id_for_label }}" class="form-label small fw-bold mb-1">{{ form.start_date.label }}</label>
+                            {{ form.start_date }}
+                            <div id="err-start_date" class="text-danger small mt-1 {% if not form.start_date.errors %}d-none{% endif %}">{{ form.start_date.errors.0|default:'' }}</div>
+                        </div>
+                        <div class="mb-2">
+                            <label for="{{ form.end_date.id_for_label }}" class="form-label small fw-bold mb-1">{{ form.end_date.label }}</label>
+                            {{ form.end_date }}
+                            <div id="err-end_date" class="text-danger small mt-1 {% if not form.end_date.errors %}d-none{% endif %}">{{ form.end_date.errors.0|default:'' }}</div>
+                        </div>
+
+                        <div class="d-grid gap-2 mt-3">
+                            <button type="submit" class="btn btn-primary fw-bold py-2">
+                                <i class="bi bi-funnel me-1" aria-hidden="true"></i> اعمال فیلترها
+                            </button>
+                            <a href="{% url 'fleet:car_list' %}?clear_search=1" class="btn btn-slate btn-sm py-1">
+                                پاک کردن فیلترها
+                            </a>
+                        </div>
+                    </form>
+                </div>
             </div>
         </div>
 
         <!-- Car Results Column -->
         <div class="col-lg-9">
             {% if last_search %}
-                <div class="saved-search-bar p-3 mb-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
-                    <div class="small">
-                        <span class="fw-bold text-royal"><i class="bi bi-bookmark-check me-1"></i> آخرین جستجوی ذخیره‌شده:</span>
+                <div class="saved-search-bar p-2 px-3 mb-3 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+                    <div class="small wrap-anywhere">
+                        <span class="fw-bold text-royal"><i class="bi bi-bookmark-check me-1" aria-hidden="true"></i> آخرین جستجوی ذخیره‌شده:</span>
                         <span class="text-dark me-1">{{ last_search.label }}</span>
                     </div>
                     <div class="d-flex gap-2 flex-shrink-0">
@@ -116,41 +133,33 @@
                             </a>
                         {% endif %}
                         <a href="{% url 'fleet:car_list' %}?clear_search=1" class="btn btn-slate btn-sm">
-                            <i class="bi bi-x-circle me-1"></i> حذف فیلترهای ذخیره‌شده
+                            حذف
                         </a>
                     </div>
                 </div>
             {% endif %}
 
-            <!-- View Mode & Sort Toolbar (Persisted via Cookies) -->
-            <div class="card card-custom p-3 mb-4 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-3">
+            <!-- View Mode & Sort Toolbar -->
+            <div class="card card-custom p-2 px-3 mb-3 d-flex flex-column flex-sm-row justify-content-between align-items-sm-center gap-2">
                 <div class="d-flex align-items-center gap-2">
-                    <span class="small fw-bold text-muted">نحوه نمایش:</span>
+                    <span class="small fw-bold text-muted">نمایش:</span>
                     <div class="btn-group btn-group-sm" role="group" aria-label="نحوه نمایش خودروها">
                         <a href="?{% if filter_query %}{{ filter_query }}&{% endif %}view=grid&sort={{ sort_by }}"
                            data-view-mode="grid"
                            class="btn view-mode-btn {% if view_mode == 'grid' %}btn-primary{% else %}btn-slate{% endif %}">
-                            <i class="bi bi-grid-3x3-gap me-1"></i> نمای شبکه‌ای
+                            <i class="bi bi-grid-3x3-gap me-1" aria-hidden="true"></i> شبکه‌ای
                         </a>
                         <a href="?{% if filter_query %}{{ filter_query }}&{% endif %}view=list&sort={{ sort_by }}"
                            data-view-mode="list"
                            class="btn view-mode-btn {% if view_mode == 'list' %}btn-primary{% else %}btn-slate{% endif %}">
-                            <i class="bi bi-list-ul me-1"></i> نمای لیستی
+                            <i class="bi bi-list-ul me-1" aria-hidden="true"></i> لیستی
                         </a>
                     </div>
                 </div>
 
                 <form method="get" id="sort-form" class="d-flex align-items-center gap-2 m-0">
-                    {% if form.brand.value %}<input type="hidden" name="brand" value="{{ form.brand.value }}">{% endif %}
-                    {% if form.model_query.value %}<input type="hidden" name="model_query" value="{{ form.model_query.value }}">{% endif %}
-                    {% if form.min_price.value %}<input type="hidden" name="min_price" value="{{ form.min_price.value }}">{% endif %}
-                    {% if form.max_price.value %}<input type="hidden" name="max_price" value="{{ form.max_price.value }}">{% endif %}
-                    {% if form.capacity.value %}<input type="hidden" name="capacity" value="{{ form.capacity.value }}">{% endif %}
-                    {% if form.start_date.value %}<input type="hidden" name="start_date" value="{{ form.start_date.value }}">{% endif %}
-                    {% if form.end_date.value %}<input type="hidden" name="end_date" value="{{ form.end_date.value }}">{% endif %}
-                    <input type="hidden" name="view" value="{{ view_mode }}">
                     <label for="sort-select" class="small fw-bold text-muted text-nowrap mb-0">مرتب‌سازی:</label>
-                    <select id="sort-select" name="sort" class="form-select form-select-sm">
+                    <select id="sort-select" name="sort" class="form-select form-select-sm" style="min-width: 130px;">
                         {% for key, opt in sort_options.items %}
                             <option value="{{ key }}" {% if sort_by == key %}selected{% endif %}>{{ opt.1 }}</option>
                         {% endfor %}
@@ -158,9 +167,14 @@
                 </form>
             </div>
 
-            <div id="car-results-container">
+            <div id="ajax-status-bar" class="alert small py-2 mb-3 rounded-3 d-none" role="status" aria-live="polite"></div>
+
+            <div id="car-results-container" aria-live="polite">
                 {% include 'partials/_car_grid_results.html' %}
             </div>
+            <p class="text-muted small mt-3 mb-0">
+                تصاویر خودروها صرفاً جهت نمایش نمونه هستند و ممکن است از نظر رنگ، تیپ یا جزئیات ظاهری با خودروی ثبت‌شده تفاوت داشته باشند.
+            </p>
         </div>
     </div>
 </div>
@@ -172,49 +186,105 @@
         var filterForm = document.getElementById('fleet-filter-form');
         var resultsContainer = document.getElementById('car-results-container');
         var countBadge = document.getElementById('results-count-badge');
+        var statusBar = document.getElementById('ajax-status-bar');
+        var clientErrBox = document.getElementById('filter-client-error');
         var sortSelect = document.getElementById('sort-select');
         var viewInput = document.getElementById('filter-view-input');
         var sortInput = document.getElementById('filter-sort-input');
         var slider = document.getElementById('max-price-slider');
+        var minPriceInput = filterForm ? filterForm.querySelector('[name="min_price"]') : null;
         var maxPriceInput = filterForm ? filterForm.querySelector('[name="max_price"]') : null;
+        var startInput = filterForm ? filterForm.querySelector('[name="start_date"]') : null;
+        var endInput = filterForm ? filterForm.querySelector('[name="end_date"]') : null;
         var priceLabel = document.getElementById('price-range-label');
 
         if (!filterForm || !resultsContainer) return;
 
         var debounceTimer = null;
         var activeController = null;
+        var requestSeq = 0;
 
-        function formatDynamicCards(scope) {
-            scope.querySelectorAll('.price-num').forEach(function (el) {
-                var raw = (el.dataset.rawPrice || el.textContent || '').trim().replace(/[^\d.]/g, '');
-                if (!raw) return;
-                var num = Number(raw);
-                if (!Number.isNaN(num) && Number.isFinite(num)) {
-                    el.textContent = Math.round(num).toLocaleString('en-US');
+        function clearFieldErrors() {
+            ['min_price', 'max_price', 'capacity', 'start_date', 'end_date'].forEach(function (name) {
+                var el = document.getElementById('err-' + name);
+                if (el) {
+                    el.textContent = '';
+                    el.classList.add('d-none');
                 }
             });
-            scope.querySelectorAll('.car-feature-pills').forEach(function (container) {
-                var raw = (container.dataset.features || '').trim();
-                if (!raw) return;
-                var parts = raw.split(/[،,\-|•]+/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 3);
-                if (parts.length === 0) return;
-                container.textContent = '';
-                parts.forEach(function (item) {
-                    var pill = document.createElement('span');
-                    pill.className = 'feature-pill';
-                    pill.textContent = item;
-                    container.appendChild(pill);
-                });
+            if (clientErrBox) {
+                clientErrBox.textContent = '';
+                clientErrBox.classList.add('d-none');
+            }
+        }
+
+        function showFieldErrors(errors) {
+            clearFieldErrors();
+            Object.keys(errors || {}).forEach(function (field) {
+                var list = errors[field];
+                if (!list || !list.length) return;
+                if (field === '__all__') {
+                    if (clientErrBox) {
+                        clientErrBox.textContent = list.join(' ');
+                        clientErrBox.classList.remove('d-none');
+                    }
+                    return;
+                }
+                var el = document.getElementById('err-' + field);
+                if (el) {
+                    el.textContent = list[0];
+                    el.classList.remove('d-none');
+                }
             });
+        }
+
+        function showStatusBar(kind, text, showRetry, retryPage) {
+            if (!statusBar) return;
+            if (!text) {
+                statusBar.classList.add('d-none');
+                statusBar.textContent = '';
+                return;
+            }
+            statusBar.className = 'alert small py-2 mb-3 rounded-3 d-flex flex-wrap justify-content-between align-items-center gap-2 alert-' + kind;
+            statusBar.textContent = '';
+            var msg = document.createElement('span');
+            msg.textContent = text;
+            statusBar.appendChild(msg);
+            if (showRetry) {
+                var btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'btn btn-outline-primary btn-sm py-0 px-2';
+                btn.textContent = 'تلاش مجدد';
+                btn.addEventListener('click', function () { fetchCars(retryPage || 1, true); });
+                statusBar.appendChild(btn);
+            }
+        }
+
+        function abortInFlight() {
+            clearTimeout(debounceTimer);
+            if (activeController) {
+                activeController.abort();
+                activeController = null;
+            }
+        }
+
+        function formatTomanFa(num) {
+            var formatted = Math.round(num).toLocaleString('en-US').replace(/,/g, '٬');
+            return window.RentinoJalali ? window.RentinoJalali.toPersianDigits(formatted) : formatted;
+        }
+
+        function toFa(val) {
+            return window.RentinoJalali ? window.RentinoJalali.toPersianDigits(val) : String(val);
         }
 
         function updatePriceLabel(val) {
             if (!priceLabel) return;
-            var num = Number(val);
-            if (!val || Number.isNaN(num) || num <= 0) {
+            var asciiVal = window.RentinoJalali ? window.RentinoJalali.toAsciiDigits(val).replace(/[,٬]/g, '') : val;
+            var num = Number(asciiVal);
+            if (!asciiVal || Number.isNaN(num) || num <= 0) {
                 priceLabel.textContent = 'همه قیمت‌ها';
             } else {
-                priceLabel.textContent = 'تا ' + Math.round(num).toLocaleString('en-US') + ' تومان';
+                priceLabel.textContent = 'تا ' + formatTomanFa(num) + ' تومان';
             }
         }
 
@@ -232,45 +302,68 @@
             return params;
         }
 
-        function fetchCars(pageNum) {
-            var startInput = filterForm.querySelector('[name="start_date"]');
-            var endInput = filterForm.querySelector('[name="end_date"]');
-            if (startInput && endInput && Boolean(startInput.value) !== Boolean(endInput.value)) {
+        function fetchCars(pageNum, isExplicitSubmit) {
+            abortInFlight();
+
+            var hasStart = Boolean(startInput && startInput.value);
+            var hasEnd = Boolean(endInput && endInput.value);
+            if (hasStart !== hasEnd) {
+                var missingField = hasStart ? 'end_date' : 'start_date';
+                var missingLabel = hasStart ? 'تاریخ عودت (پایان)' : 'تاریخ تحویل (شروع)';
+                var errObj = {};
+                errObj[missingField] = ['لطفاً ' + missingLabel + ' را نیز انتخاب کنید.'];
+                showFieldErrors(errObj);
+                showStatusBar('warning', 'برای فیلتر بر اساس تاریخ، هر دو تاریخ شروع و پایان لازم است.', false);
+                if (isExplicitSubmit) {
+                    var targetInput = hasStart ? endInput : startInput;
+                    if (targetInput) targetInput.focus();
+                }
                 return;
             }
 
-            if (activeController) {
-                activeController.abort();
-            }
+            clearFieldErrors();
+            var mySeq = ++requestSeq;
             activeController = new AbortController();
-
+            var controller = activeController;
             var params = buildQueryParams(pageNum);
-            var url = window.location.pathname + '?' + params.toString();
+            var url = window.location.pathname + (params.toString() ? '?' + params.toString() : '');
 
             resultsContainer.style.opacity = '0.55';
+            showStatusBar('info', 'در حال دریافت نتایج...', false);
+
             fetch(url, {
                 headers: {'X-Requested-With': 'XMLHttpRequest'},
-                signal: activeController.signal
+                signal: controller.signal
             })
                 .then(function (resp) {
-                    if (!resp.ok) throw new Error('Network error');
-                    return resp.json();
+                    return resp.json().then(function (data) {
+                        return { status: resp.status, data: data };
+                    });
                 })
-                .then(function (data) {
-                    resultsContainer.innerHTML = data.html;
+                .then(function (res) {
+                    if (mySeq !== requestSeq) return;
                     resultsContainer.style.opacity = '1';
-                    if (countBadge) {
-                        countBadge.textContent = data.total_results + ' خودرو یافت شد';
+                    var data = res.data || {};
+                    resultsContainer.innerHTML = data.html || '';
+                    if (countBadge && typeof data.total_results === 'number') {
+                        countBadge.textContent = toFa(data.total_results) + ' خودرو یافت شد';
                     }
-                    formatDynamicCards(resultsContainer);
-                    if (window.history && window.history.replaceState) {
-                        window.history.replaceState(null, '', url);
+                    if (res.status === 400 || data.ok === false) {
+                        showFieldErrors(data.errors || {});
+                        showStatusBar('danger', 'فیلترهای واردشده نامعتبر هستند. لطفاً خطاهای مشخص‌شده را اصلاح کنید.', false);
+                    } else {
+                        showStatusBar('', '', false);
+                        if (window.history && window.history.replaceState) {
+                            window.history.replaceState(null, '', url);
+                        }
                     }
                 })
                 .catch(function (err) {
-                    if (err.name !== 'AbortError') {
-                        resultsContainer.style.opacity = '1';
-                    }
+                    if (err.name === 'AbortError' || mySeq !== requestSeq) return;
+                    resultsContainer.style.opacity = '1';
+                    resultsContainer.innerHTML = '<div class="card card-custom p-4 text-center text-muted small">خطا در ارتباط با سرور. نتایج قبلی برای جلوگیری از اشتباه نمایش داده نمی‌شود.</div>';
+                    if (countBadge) countBadge.textContent = 'خطای دریافت';
+                    showStatusBar('danger', 'دریافت نتایج ناوگان انجام نشد. اتصال اینترنت یا سرور را بررسی کنید.', true, pageNum);
                 });
         }
 
@@ -282,7 +375,7 @@
             slider.addEventListener('change', function () {
                 maxPriceInput.value = slider.value;
                 updatePriceLabel(slider.value);
-                fetchCars(1);
+                fetchCars(1, false);
             });
             maxPriceInput.addEventListener('input', function () {
                 if (maxPriceInput.value) {
@@ -294,20 +387,60 @@
 
         filterForm.addEventListener('submit', function (e) {
             e.preventDefault();
-            fetchCars(1);
+            fetchCars(1, true);
         });
 
-        filterForm.querySelectorAll('select, input[type="date"]').forEach(function (el) {
+        function parseToIso(val) {
+            if (!val) return '';
+            if (window.RentinoJalali) {
+                return window.RentinoJalali.parseInputToIso(val);
+            }
+            return /^\d{4}-\d{2}-\d{2}$/.test(val) ? val : '';
+        }
+
+        function addDaysIso(isoStr, days) {
+            if (window.RentinoJalali) {
+                return window.RentinoJalali.addDaysIso(isoStr, days);
+            }
+            if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return '';
+            var parts = isoStr.split('-').map(Number);
+            var dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + days));
+            return dt.toISOString().slice(0, 10);
+        }
+
+        function syncSearchEndBounds() {
+            if (!startInput || !endInput || !startInput.value) return;
+            var startIso = parseToIso(startInput.value);
+            if (!startIso) return;
+            var minEnd = addDaysIso(startIso, 1);
+            var maxEnd = addDaysIso(startIso, 30);
+            if (minEnd) endInput.dataset.minGregorian = minEnd;
+            if (maxEnd) endInput.dataset.maxGregorian = maxEnd;
+            var endIso = parseToIso(endInput.value);
+            if (endIso && ((minEnd && endIso < minEnd) || (maxEnd && endIso > maxEnd))) {
+                endInput.value = '';
+                endInput.dataset.gregorianValue = '';
+            }
+        }
+
+        filterForm.querySelectorAll('select, input.jalali-date-input').forEach(function (el) {
             el.addEventListener('change', function () {
-                fetchCars(1);
+                if (el === startInput) {
+                    syncSearchEndBounds();
+                }
+                if (!el.value && (el === startInput || el === endInput)) {
+                    abortInFlight();
+                }
+                fetchCars(1, false);
             });
         });
+        syncSearchEndBounds();
 
-        filterForm.querySelectorAll('input[type="text"], input[type="number"]').forEach(function (el) {
+        filterForm.querySelectorAll('input[type="text"]:not(.jalali-date-input), input[type="number"]').forEach(function (el) {
             el.addEventListener('input', function () {
-                clearTimeout(debounceTimer);
+                abortInFlight();
                 debounceTimer = setTimeout(function () {
-                    fetchCars(1);
+                    fetchCars(1, false);
                 }, 320);
             });
         });
@@ -315,7 +448,7 @@
         if (sortSelect) {
             sortSelect.addEventListener('change', function () {
                 if (sortInput) sortInput.value = sortSelect.value;
-                fetchCars(1);
+                fetchCars(1, false);
             });
         }
 
@@ -330,7 +463,7 @@
                 });
                 btn.classList.remove('btn-slate');
                 btn.classList.add('btn-primary');
-                fetchCars(1);
+                fetchCars(1, false);
             });
         });
 
@@ -339,7 +472,7 @@
             if (!pageLink) return;
             e.preventDefault();
             var targetPage = pageLink.dataset.page || 1;
-            fetchCars(targetPage);
+            fetchCars(targetPage, false);
             resultsContainer.scrollIntoView({behavior: 'smooth', block: 'start'});
         });
     });

@@ -1,8 +1,32 @@
-from django.db import models
+import hashlib
+import hmac
+import re
+from datetime import timedelta
+from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.db import models, transaction
 from django.db.models import Q
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.utils import timezone
-from datetime import timedelta
+
+
+_PHONE_DIGIT_TABLE = str.maketrans('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789')
+
+
+def normalize_phone_digits(value):
+    if value is None:
+        return ''
+    return str(value).translate(_PHONE_DIGIT_TABLE).strip()
+
+
+def hash_verification_token(token_type, raw_token):
+    """
+    هش کلیددار (HMAC-SHA256) توکن ایمیل یا کد یک‌بارمصرف پیامکی جهت عدم امکان بازیابی خام از دیتابیس و ادمین.
+    خروجی دقیقاً ۶۴ کاراکتر هگز است و در فیلد token ذخیره می‌شود.
+    """
+    key = (settings.SECRET_KEY or '').encode('utf-8')
+    msg = f'{token_type}:{raw_token}'.encode('utf-8')
+    return hmac.new(key, msg, hashlib.sha256).hexdigest()
 
 
 class CustomUserQuerySet(models.QuerySet):
@@ -33,8 +57,19 @@ class CustomUserManager(UserManager):
     def get_queryset(self):
         return CustomUserQuerySet(self.model, using=self._db)
 
+    def create_user(self, username, email=None, password=None, **extra_fields):
+        if 'phone_number' in extra_fields and extra_fields['phone_number'] is not None:
+            extra_fields['phone_number'] = normalize_phone_digits(extra_fields['phone_number'])
+        return super().create_user(username, email=email, password=password, **extra_fields)
+
     def create_superuser(self, username, email=None, password=None, **extra_fields):
         extra_fields.setdefault('role', 'MANAGER')
+        phone = normalize_phone_digits(extra_fields.get('phone_number'))
+        if not phone:
+            raise ValueError('شماره تماس (phone_number) برای ایجاد حساب مدیر/ابرکاربر الزامی است.')
+        if not re.fullmatch(r'09\d{9}', phone, re.ASCII):
+            raise ValueError('شماره تماس مدیر باید ۱۱ رقم عددی بوده و با 09 شروع شود.')
+        extra_fields['phone_number'] = phone
         return super().create_superuser(username, email=email, password=password, **extra_fields)
 
     def customers(self):
@@ -124,6 +159,17 @@ class CustomUser(AbstractUser):
         verbose_name='تلفن همراه تأیید شده',
         help_text='آیا شماره موبایل از طریق OTP تایید شده است؟'
     )
+    demo_seed_key = models.CharField(
+        max_length=64,
+        unique=True,
+        null=True,
+        blank=True,
+        default=None,
+        editable=False,
+        verbose_name='کلید داده نمایشی',
+    )
+
+    REQUIRED_FIELDS = ['email', 'phone_number']
 
     objects = CustomUserManager()
 
@@ -131,6 +177,34 @@ class CustomUser(AbstractUser):
         verbose_name = 'کاربر'
         verbose_name_plural = 'کاربران'
         ordering = ['-date_joined']
+
+    def clean(self):
+        super().clean()
+        if self.phone_number is not None:
+            normalized = normalize_phone_digits(self.phone_number)
+            self.phone_number = normalized
+            if normalized and not re.fullmatch(r'09\d{9}', normalized, re.ASCII):
+                raise ValidationError({'phone_number': 'شماره تماس باید ۱۱ رقم عددی بوده و با 09 شروع شود.'})
+
+    def save(self, *args, **kwargs):
+        if self.phone_number is not None:
+            self.phone_number = normalize_phone_digits(self.phone_number)
+        update_fields = kwargs.get('update_fields')
+        if self.pk and update_fields is not None:
+            fields_set = set(update_fields)
+            checking_email = 'email' in fields_set
+            checking_phone = 'phone_number' in fields_set
+            if checking_email or checking_phone:
+                prev = CustomUser.objects.filter(pk=self.pk).values('email', 'phone_number').first()
+                if prev is not None:
+                    if checking_email and (prev['email'] or '').strip().lower() != (self.email or '').strip().lower():
+                        self.is_email_verified = False
+                        fields_set.add('is_email_verified')
+                    if checking_phone and (prev['phone_number'] or '').strip() != (self.phone_number or '').strip():
+                        self.is_phone_verified = False
+                        fields_set.add('is_phone_verified')
+                    kwargs['update_fields'] = list(fields_set)
+        super().save(*args, **kwargs)
 
     def __str__(self):
         full_name = self.get_full_name()
@@ -163,12 +237,19 @@ class VerificationToken(models.Model):
     )
     token = models.CharField(
         max_length=64,
-        verbose_name='توکن یا کد تایید'
+        db_index=True,
+        verbose_name='هش توکن یا کد تأیید'
     )
     token_type = models.CharField(
         max_length=10,
         choices=TOKEN_TYPES,
         verbose_name='نوع توکن'
+    )
+    target_value = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        verbose_name='مقصد صدور توکن'
     )
     created_at = models.DateTimeField(
         auto_now_add=True,
@@ -204,13 +285,19 @@ class VerificationToken(models.Model):
         )
 
     def register_failed_attempt(self):
-        """افزایش شمارنده تلاش ناموفق و مسدودسازی توکن در صورت رسیدن به سقف مجاز."""
-        self.failed_attempts += 1
-        update_fields = ['failed_attempts']
-        if self.failed_attempts >= MAX_OTP_ATTEMPTS:
-            self.is_used = True
-            update_fields.append('is_used')
-        self.save(update_fields=update_fields)
+        """افزایش اتمیک شمارنده تلاش ناموفق و مسدودسازی توکن در صورت رسیدن به سقف مجاز."""
+        with transaction.atomic():
+            locked = VerificationToken.objects.select_for_update().get(pk=self.pk)
+            if not locked.is_used:
+                locked.failed_attempts += 1
+                update_fields = ['failed_attempts']
+                if locked.failed_attempts >= MAX_OTP_ATTEMPTS:
+                    locked.is_used = True
+                    update_fields.append('is_used')
+                locked.save(update_fields=update_fields)
+            self.failed_attempts = locked.failed_attempts
+            self.is_used = locked.is_used
+        return self.failed_attempts
 
     def save(self, *args, **kwargs):
         if not self.expires_at:
