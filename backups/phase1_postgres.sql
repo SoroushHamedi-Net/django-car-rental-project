@@ -47,7 +47,6 @@ CREATE TABLE public.accounts_customuser (
 );
 
 
-ALTER TABLE public.accounts_customuser OWNER TO postgres;
 
 --
 -- Name: accounts_customuser_groups; Type: TABLE; Schema: public; Owner: postgres
@@ -60,7 +59,6 @@ CREATE TABLE public.accounts_customuser_groups (
 );
 
 
-ALTER TABLE public.accounts_customuser_groups OWNER TO postgres;
 
 --
 -- Name: accounts_customuser_groups_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -101,7 +99,6 @@ CREATE TABLE public.accounts_customuser_user_permissions (
 );
 
 
-ALTER TABLE public.accounts_customuser_user_permissions OWNER TO postgres;
 
 --
 -- Name: accounts_customuser_user_permissions_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -132,7 +129,6 @@ CREATE TABLE public.accounts_verificationtoken (
 );
 
 
-ALTER TABLE public.accounts_verificationtoken OWNER TO postgres;
 
 --
 -- Name: accounts_verificationtoken_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -158,7 +154,6 @@ CREATE TABLE public.auth_group (
 );
 
 
-ALTER TABLE public.auth_group OWNER TO postgres;
 
 --
 -- Name: auth_group_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -185,7 +180,6 @@ CREATE TABLE public.auth_group_permissions (
 );
 
 
-ALTER TABLE public.auth_group_permissions OWNER TO postgres;
 
 --
 -- Name: auth_group_permissions_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -213,7 +207,6 @@ CREATE TABLE public.auth_permission (
 );
 
 
-ALTER TABLE public.auth_permission OWNER TO postgres;
 
 --
 -- Name: auth_permission_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -244,7 +237,6 @@ CREATE TABLE public.core_notificationlog (
 );
 
 
-ALTER TABLE public.core_notificationlog OWNER TO postgres;
 
 --
 -- Name: core_notificationlog_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -277,7 +269,6 @@ CREATE TABLE public.django_admin_log (
 );
 
 
-ALTER TABLE public.django_admin_log OWNER TO postgres;
 
 --
 -- Name: django_admin_log_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -304,7 +295,6 @@ CREATE TABLE public.django_content_type (
 );
 
 
-ALTER TABLE public.django_content_type OWNER TO postgres;
 
 --
 -- Name: django_content_type_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -332,7 +322,6 @@ CREATE TABLE public.django_migrations (
 );
 
 
-ALTER TABLE public.django_migrations OWNER TO postgres;
 
 --
 -- Name: django_migrations_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -359,7 +348,6 @@ CREATE TABLE public.django_session (
 );
 
 
-ALTER TABLE public.django_session OWNER TO postgres;
 
 --
 -- Name: fleet_car; Type: TABLE; Schema: public; Owner: postgres
@@ -386,7 +374,6 @@ CREATE TABLE public.fleet_car (
 );
 
 
-ALTER TABLE public.fleet_car OWNER TO postgres;
 
 --
 -- Name: fleet_car_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -415,7 +402,6 @@ CREATE TABLE public.fleet_carbrand (
 );
 
 
-ALTER TABLE public.fleet_carbrand OWNER TO postgres;
 
 --
 -- Name: fleet_carbrand_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres
@@ -452,7 +438,6 @@ CREATE TABLE public.rentals_rentalcontract (
 );
 
 
-ALTER TABLE public.rentals_rentalcontract OWNER TO postgres;
 
 --
 -- Name: rentals_rentalcontract_id_seq; Type: SEQUENCE; Schema: public; Owner: postgres

@@ -1,6 +1,6 @@
 # Database Backups — Rentino (پشتیبان‌های پایگاه‌داده رنتینو)
 
-This directory contains sanitized PostgreSQL SQL dumps (`pg_dump --encoding=UTF8 --no-owner --no-privileges --clean --if-exists`) and Django JSON fixtures across the academic project phases.
+This directory contains sanitized PostgreSQL SQL dumps (UTF-8, free of role-ownership `OWNER TO` statements and privilege grants) and Django JSON fixtures across the academic project phases. `phase2_postgres.sql`, `phase3_postgres.sql`, and `phase4_final_postgres.sql` were exported with `pg_dump --encoding=UTF8 --no-owner --no-privileges --clean --if-exists`; `phase1_postgres.sql` is a sanitized UTF-8 initial schema and metadata dump with ownership statements removed (without `--clean` `DROP` statements, intended for a fresh empty database).
 
 All backups in this repository have been sanitized for safe public distribution:
 - **Zero usable password hashes** (all account password fields use Django unusable password markers `!`).
@@ -28,7 +28,7 @@ python manage.py createsuperuser
 
 ### Option B — PostgreSQL SQL Dump (`psql`)
 ```powershell
-psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d your_empty_db -f backups/phase4_final_postgres.sql
+psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U <pg_user> -d your_empty_db -f backups/phase4_final_postgres.sql
 python manage.py migrate --check
 python manage.py createsuperuser
 ```
