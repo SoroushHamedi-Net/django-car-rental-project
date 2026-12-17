@@ -1,7 +1,7 @@
 import os
-import sys
 import re
 import subprocess
+import sys
 from pathlib import Path
 from PIL import Image, ImageChops
 
@@ -13,258 +13,234 @@ if sys.platform.startswith('win'):
 
 DIAGRAMS = {
     "process_1": {
-        "title": "فرآیند ۱: ثبت درخواست اجاره خودرو و بررسی هوشمند تداخل زمانی و موجودی",
+        "title": "فرآیند ۱: ثبت درخواست اجاره خودرو، تقویم شمسی و تثبیت پیش‌فاکتور",
         "targets_png": ["process_1_rental_request.png"],
         "target_svg": "process_1_rental_request.svg",
-        "code": """flowchart LR
-    subgraph Customer ["👤 مشتری (Customer)"]
-        direction TB
-        A1["انتخاب خودرو و<br/>مشاهده جزئیات فنی"] --> A2["تعیین بازه زمانی اجاره<br/>(start_date تا end_date)"]
-        A2 --> A3["ارسال فرم و ثبت نهایی<br/>درخواست اولیه"]
-        A_ERR["نمایش خطای تاریخ /<br/>تداخل بازه زمانی"]
-        A_OK["مشاهده پیش‌فاکتور و<br/>کد پیگیری (PENDING)"]
+        "code": """flowchart TB
+    subgraph Customer ["مشتری (Customer)"]
+        A1["انتخاب خودرو و تاریخ شمسی [start, end)<br/>+ دریافت توکن پیش‌فاکتور از سرور"] --> A2["تبدیل دقیق به میلادی و ارسال فرم رزرو"]
     end
 
-    subgraph System ["⚙️ موتور اعتبارسنجی (Core)"]
-        direction TB
-        B1{"صحت تاریخ‌ها؟<br/>(امروز <= شروع < پایان)"}
-        B2{"وضعیت خودرو؟<br/>(AVAILABLE)"}
-        B3{"تداخل با رزروهای دیگر؟<br/>(Date Overlap Query)"}
-        B4["محاسبه مبلغ کل اجاره<br/>(days × daily_price)"]
-        B5["تولید کد یکتا و ایجاد<br/>RentalContract (PENDING)"]
-        B6["ثبت لاگ و ارسال اعلان<br/>(NotificationLog)"]
+    subgraph System ["سرویس دامنه و امنیت (rentals/quotes.py & services.py)"]
+        B1{"تاریخ معتبر و بازه مجاز؟<br/>امروز تا ۱۸۰ روز · ۱ تا ۳۰ روز"}
+        B2{"خودرو آزاد، بدون معوق<br/>و سهمیه کمتر از ۳ معلق؟"}
+        B3{"جریان پیش‌فاکتور معتبر (RentalQuote)<br/>و نرخ بدون تغییر؟"}
+        B_PRG["PRG + صدور جریان مستقل qflow<br/>(ایزوله در هر تب · باطل با تغییر/انقضا)"]
+        B4["قفل ثابت User → Car (select_for_update)<br/>ثبت PENDING با نرخ Decimal"]
     end
 
-    subgraph Database ["🗄️ پایگاه‌داده (PostgreSQL)"]
-        direction TB
-        DB_CAR[("جدول ناوگان<br/>fleet_car")]
-        DB_RENTAL[("جدول قراردادها<br/>rentals_rentalcontract")]
-        DB_LOG[("جدول اعلان‌ها<br/>core_notificationlog")]
+    subgraph Outcome ["PostgreSQL و اعلان"]
+        DB_RENTAL[("rentals_rentalcontract<br/>+ ExclusionConstraint")]
+        DB_LOG[("on_commit: NotificationLog<br/>ایمیل (SMTP/نمایشی) + پیامک شبیه‌سازی")]
+        A_OK["هدایت PRG به رزروهای من<br/>نمایش تاریخ شمسی و کد پیگیری"]
     end
 
-    A3 --> B1
-    B1 -- "نامعتبر" --> A_ERR
+    A2 --> B1
+    B1 -- "نامعتبر" --> B_PRG
     B1 -- "معتبر" --> B2
-    B2 -- "در تعمیرگاه" --> A_ERR
-    B2 -- "آماده" --> DB_CAR
-    DB_CAR -. استعلام تقویم .-> B3
-    B3 -- "تداخل دارد" --> A_ERR
-    B3 -- "آزاد" --> B4 --> B5
-    B5 --> DB_RENTAL
-    B5 --> B6 --> DB_LOG
-    B6 --> A_OK
+    B2 -- "غیرمجاز / معوق / سهمیه" --> B_PRG
+    B2 -- "مجاز" --> B3
+    B3 -- "تداخل / تغییر نرخ یا بازه" --> B_PRG
+    B3 -- "معتبر و آزاد" --> B4
+    B4 --> DB_RENTAL
+    B4 --> DB_LOG
+    B4 --> A_OK
 
-    classDef default fill:#ffffff,stroke:#1e40af,stroke-width:2.5px,color:#0f172a;
-    classDef decision fill:#fef3c7,stroke:#d97706,stroke-width:2.5px,color:#78350f;
-    classDef error fill:#fee2e2,stroke:#dc2626,stroke-width:2.5px,color:#991b1b;
-    classDef success fill:#dcfce7,stroke:#16a34a,stroke-width:2.5px,color:#14532d;
-    classDef db fill:#f0fdf4,stroke:#059669,stroke-width:2px,color:#064e3b;
+    classDef default fill:#ffffff,stroke:#17365D,stroke-width:2px,color:#172033;
+    classDef decision fill:#fef3c7,stroke:#b45309,stroke-width:2px,color:#78350f;
+    classDef error fill:#fee2e2,stroke:#b91c1c,stroke-width:2px,color:#7f1d1d;
+    classDef success fill:#dcfce7,stroke:#047857,stroke-width:2px,color:#14532d;
+    classDef db fill:#eff6ff,stroke:#2563eb,stroke-width:2px,color:#0f2038;
     class B1,B2,B3 decision;
-    class A_ERR error;
+    class B_PRG error;
     class A_OK success;
-    class DB_CAR,DB_RENTAL,DB_LOG db;
+    class DB_RENTAL,DB_LOG db;
 """
     },
     "process_2": {
-        "title": "فرآیند ۲: بررسی، تأیید یا رد درخواست اجاره توسط مدیر، صدور قرارداد و ارسال اعلان",
+        "title": "فرآیند ۲: بررسی مستقل، تأیید یا رد درخواست توسط مدیر",
         "targets_png": ["process_2_manager_review.png"],
         "target_svg": "process_2_manager_review.svg",
-        "code": """flowchart LR
-    subgraph Manager ["👨‍💼 مدیر سامانه (Manager)"]
-        direction TB
-        M1["مشاهده کارتابل درخواست‌های<br/>معلق (وضعیت PENDING)"] --> M2["بررسی مدارک و پیشینه<br/>مشتری متقاضی"]
-        M2 --> M_DEC{"تصمیم مدیر؟"}
-        M_REJ["ثبت رد درخواست +<br/>درج دلیل در manager_note"]
-        M_APP["ثبت تأیید درخواست +<br/>دستورالعمل تحویل"]
+        "code": """flowchart TB
+    subgraph Manager ["مدیر سامانه (Manager)"]
+        M1["صفحه بررسی قرارداد PENDING<br/>(انتخاب پیش‌فرض خنثی)"] --> M_DEC{"تصمیم صریح مدیر"}
     end
 
-    subgraph System ["⚙️ سیستم مرکزی (Django Core)"]
-        direction TB
-        S_ATOMIC["آغاز تراکنش اتمیک<br/>(transaction.atomic)"]
-        S_CHECK{"بررسی تداخل همزمان؟<br/>(Race Condition Check)"}
-        S_SET_REJ["تغییر وضعیت به REJECTED<br/>و آزادسازی تقویم خودرو"]
-        S_SET_APP["تغییر وضعیت به APPROVED<br/>و قفل قطعی بازه زمانی"]
-        S_CAR_STATUS["تنظیم وضعیت خودرو به RENTED<br/>در تقویم ناوگان"]
-        S_NOTIF["تولید و ثبت اعلان رسمی<br/>(ایمیل و پیامک OTP/اطلاع‌رسانی)"]
+    subgraph System ["تراکنش اتمیک (rentals/services.py)"]
+        S_SELF{"درخواست متعلق به<br/>خود مدیر است؟"}
+        S_LOCK["قفل ثابت Car → RentalContract<br/>و بررسی PENDING بودن"]
+        S_CHECK{"شروع معتبر، غیرتعمیرگاه،<br/>بدون معوق و بدون تداخل؟"}
+        S_ERR["خطای 403 یا رد انتقال<br/>(بدون ایجاد اعلان)"]
+        S_SET_REJ["تغییر به REJECTED<br/>و آزادسازی بازه"]
+        S_SET_APP["تغییر به APPROVED + ExclusionConstraint<br/>ثبت reviewed_by و کنترل RENTED"]
+        S_NOTIF["on_commit: رزرو اتمیک اعلان<br/>ایمیل + پیامک شبیه‌سازی"]
     end
 
-    subgraph Customer ["👤 مشتری (Customer)"]
-        direction TB
-        C_REJ["دریافت پیامک رد درخواست<br/>به همراه دلیل مدیر"]
-        C_APP["دریافت پیامک تأیید رزرو +<br/>دستورالعمل تحویل خودرو"]
-        C_DASH["مشاهده قرارداد فعال و<br/>پیش‌فاکتور در داشبورد"]
+    subgraph Customer ["نتیجه برای مشتری (Customer)"]
+        C_REJ["وضعیت REJECTED<br/>+ یادداشت کامل مدیر"]
+        C_APP["قرارداد APPROVED<br/>+ آدرس محل تحویل"]
     end
 
-    M_DEC -- "رد درخواست" --> M_REJ --> S_SET_REJ --> S_NOTIF --> C_REJ
-    M_DEC -- "تأیید درخواست" --> M_APP --> S_ATOMIC --> S_CHECK
-    S_CHECK -- "تداخل همزمان" --> M1
-    S_CHECK -- "بدون تداخل" --> S_SET_APP --> S_CAR_STATUS --> S_NOTIF --> C_APP --> C_DASH
+    M_DEC --> S_SELF
+    S_SELF -- "بله (ممنوع)" --> S_ERR
+    S_SELF -- "خیر" --> S_LOCK
+    S_LOCK -- "رد" --> S_SET_REJ --> S_NOTIF --> C_REJ
+    S_LOCK -- "تأیید" --> S_CHECK
+    S_CHECK -- "نامعتبر / معوق / تداخل" --> S_ERR
+    S_CHECK -- "معتبر" --> S_SET_APP --> S_NOTIF --> C_APP
 
-    classDef default fill:#ffffff,stroke:#1e40af,stroke-width:2.5px,color:#0f172a;
-    classDef decision fill:#fef3c7,stroke:#d97706,stroke-width:2.5px,color:#78350f;
-    classDef error fill:#fee2e2,stroke:#dc2626,stroke-width:2.5px,color:#991b1b;
-    classDef success fill:#dcfce7,stroke:#16a34a,stroke-width:2.5px,color:#14532d;
-    class M_DEC,S_CHECK decision;
-    class M_REJ,C_REJ error;
-    class S_SET_APP,C_APP,C_DASH success;
+    classDef default fill:#ffffff,stroke:#1e40af,stroke-width:2px,color:#0f172a;
+    classDef decision fill:#fef3c7,stroke:#b45309,stroke-width:2px,color:#78350f;
+    classDef error fill:#fee2e2,stroke:#b91c1c,stroke-width:2px,color:#7f1d1d;
+    classDef success fill:#dcfce7,stroke:#047857,stroke-width:2px,color:#14532d;
+    class M_DEC,S_SELF,S_CHECK decision;
+    class S_ERR,S_SET_REJ,C_REJ error;
+    class S_SET_APP,C_APP success;
 """
     },
     "process_3": {
-        "title": "فرآیند ۳: لغو درخواست اجاره توسط مشتری و آزادسازی منابع سیستم",
-        "targets_png": ["process_3_cancellation.png", "process_3_customer_cancellation.png"],
+        "title": "فرآیند ۳: لغو درخواست یا قرارداد آینده توسط مشتری",
+        "targets_png": ["process_3_cancellation.png"],
         "target_svg": "process_3_cancellation.svg",
-        "code": """flowchart LR
-    subgraph Customer ["👤 مشتری (Customer)"]
-        direction TB
-        U1["ورود به داشبورد و<br/>بخش سفارش‌های من"] --> U2["انتخاب قرارداد و<br/>کلیک روی لغو درخواست"]
-        U2 --> U3["تأیید هشدار انصراف و<br/>درج دلیل اختیاری"]
-        U_ERR["نمایش خطای عدم امکان لغو<br/>(موعد گذشته یا وضعیت غیرمجاز)"]
-        U_OK["مشاهده وضعیت CANCELLED و<br/>دریافت پیامک تأیید لغو"]
+        "code": """flowchart TB
+    subgraph Customer ["مشتری مالک (Customer)"]
+        U1["ورود به رزروهای من"] --> U2{"کلیک لغو و<br/>تأیید پیام هشدار؟"}
+        U2 -- "انصراف" --> U_STAY["بدون هیچ تغییر"]
     end
 
-    subgraph System ["⚙️ موتور اعتبارسنجی لغو (Core)"]
-        direction TB
-        V1{"وضعیت مجاز است؟<br/>(PENDING یا APPROVED)"}
-        V2{"موعد تحویل فرا نرسیده؟<br/>(تاریخ جاری < start_date)"}
-        V3["آغاز عملیات آزادسازی منابع"]
-        V4["به‌روزرسانی فیلد وضعیت<br/>به CANCELLED"]
-        V5["آزاد نمودن بازه تقویم خودرو<br/>در پایگاه‌داده"]
-        V6["ثبت تراکنش در جدول لاگ و<br/>ارسال پیامک اطلاع‌رسانی"]
+    subgraph System ["تراکنش اتمیک (rentals/services.py)"]
+        V1{"کاربر مالک است؟"}
+        V2["قفل ثابت Car → RentalContract"]
+        V3{"PENDING یا APPROVED<br/>و پیش از تاریخ شروع؟"}
+        V4["تغییر به CANCELLED<br/>و آزادسازی بازه و سهمیه"]
+        V5["on_commit: رزرو اتمیک اعلان لغو"]
     end
 
-    subgraph Manager ["👨‍💼 مدیر ناوگان (Manager)"]
-        direction TB
-        M_NOTIF["دریافت هشدار لغو در کارتابل و<br/>آماده‌سازی خودرو برای متقاضیان جدید"]
+    subgraph Result ["نتیجه نهایی"]
+        U_ERR["نمایش خطا / 403<br/>(بدون اعلان)"]
+        U_OK["وضعیت CANCELLED<br/>در فهرست رزروهای من"]
     end
 
-    U3 --> V1
+    U2 -- "تأیید (POST)" --> V1
     V1 -- "خیر" --> U_ERR
-    V1 -- "بله" --> V2
-    V2 -- "خیر (موعد رسیده)" --> U_ERR
-    V2 -- "بله (مجاز)" --> V3 --> V4 --> V5
-    V5 --> U_OK
-    V5 --> M_NOTIF
+    V1 -- "بله" --> V2 --> V3
+    V3 -- "خیر" --> U_ERR
+    V3 -- "بله" --> V4 --> V5 --> U_OK
 
-    classDef default fill:#ffffff,stroke:#1e40af,stroke-width:2.5px,color:#0f172a;
-    classDef decision fill:#fef3c7,stroke:#d97706,stroke-width:2.5px,color:#78350f;
-    classDef error fill:#fee2e2,stroke:#dc2626,stroke-width:2.5px,color:#991b1b;
-    classDef success fill:#dcfce7,stroke:#16a34a,stroke-width:2.5px,color:#14532d;
-    class V1,V2 decision;
+    classDef default fill:#ffffff,stroke:#1e40af,stroke-width:2px,color:#0f172a;
+    classDef decision fill:#fef3c7,stroke:#b45309,stroke-width:2px,color:#78350f;
+    classDef error fill:#fee2e2,stroke:#b91c1c,stroke-width:2px,color:#7f1d1d;
+    classDef success fill:#dcfce7,stroke:#047857,stroke-width:2px,color:#14532d;
+    class U2,V1,V3 decision;
     class U_ERR error;
-    class U_OK success;
+    class U_OK,V4 success;
 """
     },
     "process_4": {
-        "title": "فرآیند ۴: بازگشت خودرو، بازرسی فنی و مدیریت چرخه وضعیت تعمیرگاه",
-        "targets_png": ["process_4_vehicle_return.png", "process_4_vehicle_return_maintenance.png"],
+        "title": "فرآیند ۴: ثبت بازگشت واقعی خودرو و وضعیت تعمیرگاه",
+        "targets_png": ["process_4_vehicle_return.png"],
         "target_svg": "process_4_vehicle_return.svg",
-        "code": """flowchart LR
-    subgraph Customer ["👤 مشتری (Customer)"]
-        direction TB
-        R1["تحویل فیزیکی خودرو و<br/>سوئیچ به ایستگاه"]
-        R_END["دریافت فاکتور تسویه نهایی<br/>و پیامک اتمام قرارداد"]
+        "code": """flowchart TB
+    subgraph Trigger ["آغاز بازگشت توسط مدیر (Manager)"]
+        R1["تحویل فیزیکی خودرو"] --> M_FORM["انتخاب وضعیت پس از بازگشت<br/>(سالم یا تعمیرگاه) + یادداشت"]
     end
 
-    subgraph Manager ["👨‍💼 کارشناس فنی / مدیر (Manager)"]
-        direction TB
-        M_REC["ثبت کیلومتر پیموده شده،<br/>باک سوخت و زمان دقیق ورود"]
-        M_INSPECT{"نتیجه بازرسی فنی و بدنه؟"}
-        M_MAINT["تنظیم وضعیت خودرو به MAINTENANCE<br/>و ارجاع به تعمیرگاه"]
-        M_MAINT_DONE["پایان سرویس و بازگردانی<br/>وضعیت به AVAILABLE"]
-        M_OK["تأیید سلامت کامل خودرو و<br/>تنظیم وضعیت به AVAILABLE"]
-        M_FIN["بستن قرارداد و تغییر وضعیت<br/>به COMPLETED"]
+    subgraph System ["تراکنش اتمیک (rentals/services.py)"]
+        S_LOCK["قفل ثابت Car → RentalContract"]
+        S_VALID{"APPROVED و از روز<br/>شروع به بعد؟"}
+        S_ERR["رد درخواست (قبل از شروع<br/>یا وضعیت غیر APPROVED)"]
+        S_CLOSE["ثبت COMPLETED و حفظ نرخ تاریخی"]
+        M_INSPECT{"وضعیت انتخاب‌شده؟"}
+        M_MAINT["انتقال به MAINTENANCE<br/>و هشدار تعارض رزروهای آینده"]
+        M_OK["بررسی نبود قرارداد فعال دیگر:<br/>AVAILABLE یا حفظ RENTED"]
+        S_NOTIF["on_commit: رزرو اتمیک اعلان اتمام"]
     end
 
-    subgraph System ["⚙️ سیستم مرکزی (Core)"]
-        direction TB
-        SYS_DELAY{"آیا دارای تأخیر زمانی است؟<br/>(تحویل > end_date)"}
-        SYS_FINE["محاسبه جریمه دیرکرد روزانه<br/>و به‌روزرسانی فاکتور نهایی"]
-        SYS_CLOSE["به‌روزرسانی قرارداد به COMPLETED<br/>در جدول دیتابیس"]
-        SYS_LOG["ثبت لاگ پایان قرارداد و<br/>ارسال اعلان پیامکی به مشتری"]
+    subgraph EndState ["وضعیت نهایی"]
+        R_END["مشتری: وضعیت COMPLETED<br/>و ثبت گزارش بازگشت"]
+        M_MAINT_DONE["مدیر: خروج دستی از تعمیرگاه<br/>به AVAILABLE پس از رفع عیب"]
     end
 
-    R1 --> M_REC --> SYS_DELAY
-    SYS_DELAY -- "بله (دارای دیرکرد)" --> SYS_FINE --> M_INSPECT
-    SYS_DELAY -- "خیر (سروقت)" --> M_INSPECT
-    M_INSPECT -- "نیاز به تعمیر" --> M_TO_MAINT
-    M_TO_MAINT -. پس از تعمیرات .-> M_MAINT_DONE --> M_FIN
-    M_INSPECT -- "سالم" --> M_OK --> M_FIN
-    M_FIN --> SYS_CLOSE --> SYS_LOG --> R_END
+    M_FORM --> S_LOCK --> S_VALID
+    S_VALID -- "خیر" --> S_ERR
+    S_VALID -- "بله" --> S_CLOSE --> M_INSPECT
+    M_INSPECT -- "نیاز به تعمیر" --> M_MAINT --> S_NOTIF --> R_END
+    M_MAINT -. "تغییر دستی بعدی مدیر" .-> M_MAINT_DONE
+    M_INSPECT -- "سالم" --> M_OK --> S_NOTIF
 
-    classDef default fill:#ffffff,stroke:#1e40af,stroke-width:2.5px,color:#0f172a;
-    classDef decision fill:#fef3c7,stroke:#d97706,stroke-width:2.5px,color:#78350f;
-    classDef error fill:#fee2e2,stroke:#dc2626,stroke-width:2.5px,color:#991b1b;
-    classDef success fill:#dcfce7,stroke:#16a34a,stroke-width:2.5px,color:#14532d;
-    class SYS_DELAY,M_INSPECT decision;
-    class M_TO_MAINT error;
-    class M_MAINT_DONE,M_OK,M_FIN,R_END success;
+    classDef default fill:#ffffff,stroke:#1e40af,stroke-width:2px,color:#0f172a;
+    classDef decision fill:#fef3c7,stroke:#b45309,stroke-width:2px,color:#78350f;
+    classDef error fill:#fee2e2,stroke:#b91c1c,stroke-width:2px,color:#7f1d1d;
+    classDef success fill:#dcfce7,stroke:#047857,stroke-width:2px,color:#14532d;
+    class S_VALID,M_INSPECT decision;
+    class M_MAINT,S_ERR error;
+    class M_MAINT_DONE,M_OK,S_CLOSE,R_END success;
 """
     }
 }
+
 
 def find_browser():
     candidates = [
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-        r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+        r"C:\Program Files\Google\Chrome\Application\chrome.exe",
     ]
     for path in candidates:
         if os.path.exists(path):
             return path
     return None
 
-def crop_diagram(image_path, pad=35):
-    try:
-        im = Image.open(image_path)
-        bg = Image.new(im.mode, im.size, (255, 255, 255))
-        diff = ImageChops.difference(im, bg)
-        bbox = diff.getbbox()
-        if bbox:
-            crop_box = (
-                max(0, bbox[0] - pad),
-                max(0, bbox[1] - pad),
-                min(im.width, bbox[2] + pad),
-                min(im.height, bbox[3] + pad)
-            )
-            cropped = im.crop(crop_box)
-            cropped.save(image_path, "PNG", optimize=True)
-            return cropped.size
-    except Exception as e:
-        print(f"  Warning during cropping {image_path}: {e}")
-    return None
+
+def crop_diagram(image_path, pad=28):
+    im = Image.open(image_path).convert("RGB")
+    bg = Image.new("RGB", im.size, (255, 255, 255))
+    diff = ImageChops.difference(im, bg)
+    bbox = diff.getbbox()
+    if bbox:
+        crop_box = (
+            max(0, bbox[0] - pad),
+            max(0, bbox[1] - pad),
+            min(im.width, bbox[2] + pad),
+            min(im.height, bbox[3] + pad),
+        )
+        cropped = im.crop(crop_box)
+        cropped.save(image_path, "PNG", optimize=True)
+        return cropped.size
+    return im.size
+
 
 def export_all_diagrams():
     browser = find_browser()
     if not browser:
         print("ERROR: Neither Microsoft Edge nor Google Chrome was found on this system.")
         sys.exit(1)
-        
-    print(f"Using headless browser: {browser}")
-    
+
     base_dir = Path(__file__).resolve().parent.parent
     scripts_dir = base_dir / "scripts"
     out_dir = base_dir / "docs" / "diagrams"
     out_dir.mkdir(parents=True, exist_ok=True)
-    
+
+    mermaid_js = (scripts_dir / "mermaid.min.js").resolve().as_uri()
+    vazir_css = (base_dir / "static" / "vendor" / "vazirmatn" / "Vazirmatn-Variable-font-face.css").resolve().as_uri()
+
+    print(f"Using headless browser: {browser}")
+    print(f"Using local mermaid.min.js: {mermaid_js}")
+
     for key, data in DIAGRAMS.items():
-        targets_png = data["targets_png"]
-        target_svg = data["target_svg"]
+        primary_png = out_dir / data["targets_png"][0]
+        svg_path = out_dir / data["target_svg"]
+        temp_html_path = scripts_dir / f"_render_{key}.html"
         code = data["code"]
-        title = data["title"]
-        primary_png = out_dir / targets_png[0]
-        svg_path = out_dir / target_svg
-        temp_html_path = scripts_dir / f"render_{key}.html"
-        
-        print(f"\n[+] Rendering {key}: {title}...")
-        
+
+        print(f"\n[+] Rendering {key}: {data['title']}...")
+
         html_content = f"""<!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{vazir_css}">
 <style>
 * {{
     font-family: 'Vazirmatn', Tahoma, 'Segoe UI', Arial, sans-serif !important;
@@ -272,58 +248,60 @@ def export_all_diagrams():
 html, body {{
     background-color: #ffffff !important;
     margin: 0;
-    padding: 30px;
+    padding: 40px;
     direction: rtl;
     display: inline-block;
     width: auto;
 }}
 .mermaid {{
     display: inline-block;
-    font-family: 'Vazirmatn', Tahoma, 'Segoe UI', Arial, sans-serif;
-    font-size: 22px;
+    font-size: 20px;
     direction: rtl;
     text-align: center;
     width: max-content !important;
 }}
 .mermaid svg {{
     max-width: none !important;
-    font-family: 'Vazirmatn', Tahoma, 'Segoe UI', Arial, sans-serif !important;
 }}
 .nodeLabel, .edgeLabel, .cluster-label, span.nodeLabel {{
-    font-family: 'Vazirmatn', Tahoma, 'Segoe UI', Arial, sans-serif !important;
-    font-size: 20px !important;
+    font-size: 18px !important;
     font-weight: 600 !important;
+    line-height: 1.4 !important;
 }}
 .cluster-label span {{
-    font-size: 22px !important;
-    font-weight: 700 !important;
+    font-size: 18px !important;
+    font-weight: 800 !important;
+    background-color: #ffffff !important;
+    padding: 1px 8px !important;
+    border-radius: 6px !important;
 }}
 </style>
-<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script src="{mermaid_js}"></script>
 <script>
 mermaid.initialize({{
     startOnLoad: true,
     theme: 'base',
     themeVariables: {{
         fontFamily: 'Vazirmatn, Tahoma, "Segoe UI", Arial, sans-serif',
-        fontSize: '22px',
+        fontSize: '18px',
         primaryColor: '#ffffff',
-        primaryTextColor: '#0f172a',
-        primaryBorderColor: '#1e40af',
+        primaryTextColor: '#172033',
+        primaryBorderColor: '#17365D',
         lineColor: '#334155',
         secondaryColor: '#fef3c7',
-        tertiaryColor: '#f8fafc'
+        tertiaryColor: '#f7f9fc'
     }},
     flowchart: {{
         htmlLabels: true,
-        curve: 'basis'
+        curve: 'basis',
+        padding: 26,
+        diagramPadding: 20,
+        nodeSpacing: 32,
+        rankSpacing: 46
     }}
 }});
-
 window.addEventListener('load', async () => {{
-    if (document.fonts) {{
-        await document.fonts.ready;
-    }}
+    if (document.fonts) await document.fonts.ready;
     setTimeout(() => {{
         const svg = document.querySelector('.mermaid svg');
         if (svg) {{
@@ -334,7 +312,7 @@ window.addEventListener('load', async () => {{
                 svg.style.maxWidth = 'none';
             }}
         }}
-    }}, 400);
+    }}, 350);
 }});
 </script>
 </head>
@@ -347,53 +325,52 @@ window.addEventListener('load', async () => {{
 """
         temp_html_path.write_text(html_content, encoding="utf-8")
         html_url = temp_html_path.resolve().as_uri()
+        try:
+            dom_proc = subprocess.run(
+                [browser, "--headless=new", "--disable-gpu", "--allow-file-access-from-files", "--virtual-time-budget=6000", "--dump-dom", html_url],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+            )
+            match = re.search(
+                r'(<svg[^>]*id=["\']mermaid-[^>]*>.*?</svg>|<svg[^>]*class=["\']mermaid["\'][^>]*>.*?</svg>|<svg[^>]*>.*?</svg>)',
+                dom_proc.stdout,
+                re.DOTALL,
+            )
+            if match:
+                svg_content = match.group(1)
+                if svg_path.exists():
+                    svg_path.unlink()
+                svg_path.write_bytes(svg_content.encode("utf-8"))
+                print(f"  [OK] Saved SVG: {svg_path.name} ({len(svg_content)} bytes)")
+            else:
+                print(f"  [WARN] Could not extract SVG for {key}")
 
-        # Step 1: Extract SVG vector using --dump-dom
-        dom_proc = subprocess.run(
-            [browser, "--headless=new", "--disable-gpu", "--virtual-time-budget=5000", "--dump-dom", html_url],
-            capture_output=True,
-            text=True,
-            encoding="utf-8"
-        )
-        match = re.search(r'(<svg[^>]*class=["\']mermaid["\'][^>]*>.*?</svg>|<svg[^>]*id=["\']mermaid-[^>]*>.*?</svg>|<svg[^>]*>.*?</svg>)', dom_proc.stdout, re.DOTALL)
-        if match:
-            svg_content = match.group(1)
-            svg_path.write_text(svg_content, encoding="utf-8")
-            print(f"  [OK] Saved vector SVG: {target_svg} ({len(svg_content)} bytes)")
-        else:
-            print(f"  [WARN] Could not extract raw SVG for {key}")
+            if primary_png.exists():
+                primary_png.unlink()
+            cmd_png = [
+                browser,
+                "--headless=new",
+                "--disable-gpu",
+                "--allow-file-access-from-files",
+                "--force-device-scale-factor=1.5",
+                "--virtual-time-budget=7000",
+                "--window-size=2200,3400",
+                f"--screenshot={str(primary_png.resolve())}",
+                html_url,
+            ]
+            subprocess.run(cmd_png, stdout=subprocess.PIPE, stderr=subprocess.PIPE, check=True)
+            if primary_png.exists() and primary_png.stat().st_size > 5000:
+                final_size = crop_diagram(str(primary_png), pad=45)
+                print(f"  [OK] Saved PNG: {primary_png.name} (size={final_size}, {primary_png.stat().st_size} bytes)")
+            else:
+                print(f"  [FAIL] Failed to generate {primary_png.name}")
+        finally:
+            if temp_html_path.exists():
+                temp_html_path.unlink()
 
-        # Step 2: Render 3X Retina Screenshot
-        cmd_png = [
-            browser,
-            "--headless=new",
-            "--disable-gpu",
-            "--force-device-scale-factor=3",
-            "--virtual-time-budget=6000",
-            "--window-size=4500,2500",
-            f"--screenshot={str(primary_png.resolve())}",
-            html_url
-        ]
-        subprocess.run(cmd_png, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        
-        # Step 3: Crop and duplicate to aliases
-        if primary_png.exists() and primary_png.stat().st_size > 5000:
-            final_size = crop_diagram(str(primary_png), pad=35)
-            file_size = primary_png.stat().st_size
-            print(f"  [OK] Rendered 3x Retina PNG: {primary_png.name} (dimensions={final_size}, {file_size} bytes)")
-            
-            for alias in targets_png[1:]:
-                alias_path = out_dir / alias
-                alias_path.write_bytes(primary_png.read_bytes())
-                print(f"  [OK] Saved alias: {alias}")
-        else:
-            print(f"  [FAIL] Failed to generate {primary_png.name}")
-            
-        # Clean up temporary HTML
-        if temp_html_path.exists():
-            temp_html_path.unlink()
+    print("\n[OK] All 4 diagrams generated using local mermaid.min.js without duplicate aliases!")
 
-    print("\n[✓] All 4 Ultra-HD process diagrams rendered at 3x Retina resolution!")
 
 if __name__ == "__main__":
     export_all_diagrams()
