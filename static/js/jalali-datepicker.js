@@ -241,7 +241,7 @@
         var viewMonth = viewJ.jm;
 
         var popup = document.createElement('div');
-        popup.className = 'rentino-jdp-popup shadow-lg';
+        popup.className = 'rahsepar-jdp-popup shadow-lg';
         popup.setAttribute('role', 'dialog');
         popup.setAttribute('aria-modal', 'true');
         popup.setAttribute('aria-label', 'انتخابگر تاریخ شمسی');
@@ -251,11 +251,11 @@
             popup.innerHTML = '';
 
             var header = document.createElement('div');
-            header.className = 'rentino-jdp-header';
+            header.className = 'rahsepar-jdp-header';
 
             var prevBtn = document.createElement('button');
             prevBtn.type = 'button';
-            prevBtn.className = 'rentino-jdp-nav';
+            prevBtn.className = 'rahsepar-jdp-nav';
             prevBtn.setAttribute('aria-label', 'ماه قبل');
             prevBtn.innerHTML = '<i class="bi bi-chevron-right" aria-hidden="true"></i>';
             prevBtn.addEventListener('click', function (ev) {
@@ -267,12 +267,12 @@
             });
 
             var title = document.createElement('div');
-            title.className = 'rentino-jdp-title';
+            title.className = 'rahsepar-jdp-title';
             title.textContent = MONTH_NAMES[viewMonth - 1] + ' ' + toPersianDigits(viewYear);
 
             var nextBtn = document.createElement('button');
             nextBtn.type = 'button';
-            nextBtn.className = 'rentino-jdp-nav';
+            nextBtn.className = 'rahsepar-jdp-nav';
             nextBtn.setAttribute('aria-label', 'ماه بعد');
             nextBtn.innerHTML = '<i class="bi bi-chevron-left" aria-hidden="true"></i>';
             nextBtn.addEventListener('click', function (ev) {
@@ -289,7 +289,7 @@
             popup.appendChild(header);
 
             var weekdays = document.createElement('div');
-            weekdays.className = 'rentino-jdp-weekdays';
+            weekdays.className = 'rahsepar-jdp-weekdays';
             WEEKDAY_SHORT.forEach(function (w) {
                 var span = document.createElement('span');
                 span.textContent = w;
@@ -298,13 +298,13 @@
             popup.appendChild(weekdays);
 
             var grid = document.createElement('div');
-            grid.className = 'rentino-jdp-grid';
+            grid.className = 'rahsepar-jdp-grid';
             grid.setAttribute('role', 'grid');
 
             var firstOffset = jalaliWeekdayIndex(viewYear, viewMonth, 1);
             for (var e = 0; e < firstOffset; e += 1) {
                 var empty = document.createElement('span');
-                empty.className = 'rentino-jdp-empty';
+                empty.className = 'rahsepar-jdp-empty';
                 grid.appendChild(empty);
             }
 
@@ -323,7 +323,7 @@
 
                     var btn = document.createElement('button');
                     btn.type = 'button';
-                    btn.className = 'rentino-jdp-day tabular-nums';
+                    btn.className = 'rahsepar-jdp-day tabular-nums';
                     btn.textContent = toPersianDigits(dayNum);
                     btn.dataset.iso = iso;
                     btn.setAttribute('aria-label', toPersianDigits(dayNum) + ' ' + MONTH_NAMES[viewMonth - 1] + ' ' + toPersianDigits(viewYear));
@@ -350,7 +350,7 @@
             popup.appendChild(grid);
 
             var footer = document.createElement('div');
-            footer.className = 'rentino-jdp-footer';
+            footer.className = 'rahsepar-jdp-footer';
             var clearBtn = document.createElement('button');
             clearBtn.type = 'button';
             clearBtn.className = 'btn btn-slate btn-sm py-0 px-2';
@@ -383,8 +383,8 @@
                 return;
             }
             var focused = document.activeElement;
-            if (!focused || !focused.classList.contains('rentino-jdp-day')) return;
-            var days = Array.prototype.slice.call(popup.querySelectorAll('.rentino-jdp-day:not(:disabled)'));
+            if (!focused || !focused.classList.contains('rahsepar-jdp-day')) return;
+            var days = Array.prototype.slice.call(popup.querySelectorAll('.rahsepar-jdp-day:not(:disabled)'));
             var idx = days.indexOf(focused);
             if (idx === -1) return;
             var nextIdx = -1;
@@ -437,13 +437,13 @@
 
         var parent = input.parentNode;
         var wrap = document.createElement('div');
-        wrap.className = 'input-group rentino-jdp-group';
+        wrap.className = 'input-group rahsepar-jdp-group';
         parent.insertBefore(wrap, input);
         wrap.appendChild(input);
 
         var btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'btn btn-slate rentino-jdp-btn';
+        btn.className = 'btn btn-slate rahsepar-jdp-btn';
         btn.setAttribute('aria-label', 'باز کردن تقویم شمسی');
         btn.setAttribute('aria-expanded', 'false');
         btn.innerHTML = '<i class="bi bi-calendar3" aria-hidden="true"></i>';
@@ -506,7 +506,7 @@
         document.addEventListener('DOMContentLoaded', initAll);
     }
 
-    global.RentinoJalali = {
+    global.RahseparJalali = {
         toPersianDigits: toPersianDigits,
         toAsciiDigits: toAsciiDigits,
         toGregorian: toGregorian,

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Rentino (رنتینو) Design System — Automotive Minimalism
+   Rahsepar (رهسپار) Design System — Automotive Minimalism
    Persian RTL — WCAG AA Contrast Compliant, Offline-Resilient
    ========================================================================== */
 
@@ -231,7 +231,7 @@ h1, h2, h3, h4, h5, h6,
     flex-shrink: 0;
 }
 
-.rentino-subtitle {
+.rahsepar-subtitle {
     font-size: 0.72rem;
     font-weight: 500;
     color: #CBD5E1;

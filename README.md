@@ -1,7 +1,7 @@
 <div align="center">
-  <img src="static/images/rentino-logo.svg" alt="Rentino Logo" width="220" />
-  <h1>Rentino — Online Car Rental Management System</h1>
-  <p><strong>طراحی و پیاده‌سازی سامانه تحت وب اجاره خودرو (رنتینو)</strong></p>
+  <img src="static/images/rahsepar-logo.svg" alt="Rahsepar Logo" width="220" />
+  <h1>Rahsepar — Online Car Rental Management System</h1>
+  <p><strong>طراحی و پیاده‌سازی سامانه تحت وب اجاره خودرو (رهسپار)</strong></p>
   <p>
     <a href="README.fa.md">نسخه فارسی (Persian README)</a> ·
     <a href="docs/FINAL_PROJECT_REPORT.md">گزارش نهایی پروژه (Markdown)</a> ·
@@ -15,7 +15,7 @@
 
 ## Overview
 
-**Rentino (رنتینو)** is a Persian RTL modular Django + PostgreSQL web application built for an academic Web Programming course at **Azarbaijan Shahid Madani University (Faculty of Information Technology and Computer Engineering, Computer Engineering)**.
+**Rahsepar (رهسپار)** is a Persian RTL modular Django + PostgreSQL web application built for an academic Web Programming course at **Azarbaijan Shahid Madani University (Faculty of Information Technology and Computer Engineering, Computer Engineering)**.
 
 It implements the complete vehicle rental reservation workflow—from public fleet search, interactive Jalali calendar selection, and open-street pickup maps to server-side quotation integrity, transactional PostgreSQL exclusion guarantees, independent manager review, cancellation, and actual vehicle return handling—using Django server-rendered templates and Bootstrap 5.3 RTL without unnecessary microservice or SPA overhead.
 
@@ -25,11 +25,11 @@ It implements the complete vehicle rental reservation workflow—from public fle
 
 | Homepage & Quick Search (Jalali RTL) | Fleet Listing & Filters (20 Demo Vehicles) |
 | :---: | :---: |
-| ![Rentino Homepage](docs/screenshots/home-desktop.png) | ![Rentino Fleet](docs/screenshots/fleet-desktop.png) |
+| ![Rahsepar Homepage](docs/screenshots/home-desktop.png) | ![Rahsepar Fleet](docs/screenshots/fleet-desktop.png) |
 
 | Vehicle Details & Pickup Map | Manager Dashboard & Analytics |
 | :---: | :---: |
-| ![Rentino Vehicle Detail](docs/screenshots/car-detail-desktop.png) | ![Rentino Manager Dashboard](docs/screenshots/manager-dashboard.png) |
+| ![Rahsepar Vehicle Detail](docs/screenshots/car-detail-desktop.png) | ![Rahsepar Manager Dashboard](docs/screenshots/manager-dashboard.png) |
 
 ---
 
@@ -82,9 +82,9 @@ django-car-rental-project/
 ├── rentals/                   # Transactional rental contracts, quotes & manager review
 ├── car_rental_config/         # Django settings (dev & HTTPS settings_test) & URL routing
 ├── static/
-│   ├── css/                   # Rentino theme & RTL Jalali datepicker styles
+│   ├── css/                   # Rahsepar theme & RTL Jalali datepicker styles
 │   ├── js/                    # Offline-ready RTL Jalali calendar widget
-│   ├── images/                # Rentino SVG brand marks & favicon
+│   ├── images/                # Rahsepar SVG brand marks & favicon
 │   ├── demo_cars/             # 20 optimized CC-licensed demo vehicle WebP photos
 │   └── vendor/                # Local Bootstrap, Icons, Vazirmatn, Leaflet, Chart.js
 ├── templates/                 # Base layout, partials & app templates
@@ -156,7 +156,7 @@ Open `http://127.0.0.1:8000/` in your browser.
 
 ## Email & SMS Behavior
 
-- **Email:** When `EMAIL_HOST` is omitted in `.env`, Rentino uses Django's local console backend (`status='SIMULATED'`, `is_sent=False`) so local demonstrations work reliably offline. When `EMAIL_HOST` (or explicit `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`) and valid SMTP credentials are configured, real SMTP delivery is attempted cleanly (`SENT` on success, `FAILED` on transport error—never falsely marked as sent or simulated).
+- **Email:** When `EMAIL_HOST` is omitted in `.env`, Rahsepar uses Django's local console backend (`status='SIMULATED'`, `is_sent=False`) so local demonstrations work reliably offline. When `EMAIL_HOST` (or explicit `EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend`) and valid SMTP credentials are configured, real SMTP delivery is attempted cleanly (`SENT` on success, `FAILED` on transport error—never falsely marked as sent or simulated).
 - **SMS:** SMS notifications (reservation updates and optional OTP verification) operate strictly in **simulated mode** (`status='SIMULATED'`, `is_sent=False`); no paid SMS gateway is connected.
 
 ---

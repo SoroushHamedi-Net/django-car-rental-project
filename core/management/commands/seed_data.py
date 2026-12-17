@@ -41,7 +41,7 @@ class Command(BaseCommand):
         customer_password = env_customer_password or secrets.token_urlsafe(12)
         refresh_demo_dates = bool(options.get('refresh_demo_dates'))
 
-        self.stdout.write(self.style.NOTICE('شروع بارگذاری ایمن داده‌های نمایشی سامانه رنتینو...'))
+        self.stdout.write(self.style.NOTICE('شروع بارگذاری ایمن داده‌های نمایشی سامانه رهسپار...'))
 
         report = {
             'new_demo_cars': 0,

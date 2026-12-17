@@ -230,7 +230,7 @@ def build_pdf():
     pdf_path = docs_dir / 'FINAL_PROJECT_REPORT.pdf'
     temp_html_path = base_dir / 'scripts' / '_temp_final_report.html'
     vazir_css = (base_dir / 'static' / 'vendor' / 'vazirmatn' / 'Vazirmatn-Variable-font-face.css').resolve().as_uri()
-    logo_svg_path = (base_dir / 'static' / 'images' / 'rentino-logo.svg').resolve()
+    logo_svg_path = (base_dir / 'static' / 'images' / 'rahsepar-logo.svg').resolve()
     logo_uri = logo_svg_path.as_uri() if logo_svg_path.exists() else ''
 
     md_text = md_path.read_text(encoding='utf-8')
@@ -242,10 +242,10 @@ def build_pdf():
 <section class="academic-cover-page">
     <div class="cover-top-badge">دانشگاه شهید مدنی آذربایجان · دانشکده فناوری اطلاعات و مهندسی کامپیوتر</div>
     <div class="cover-logo-wrap">
-        {f'<img src="{logo_uri}" alt="رنتینو" class="cover-logo">' if logo_uri else ''}
+        {f'<img src="{logo_uri}" alt="رهسپار" class="cover-logo">' if logo_uri else ''}
     </div>
     <h1 class="cover-main-title">طراحی و پیاده‌سازی سامانه تحت وب اجاره خودرو</h1>
-    <div class="cover-brand-name">رنتینو (Rentino)</div>
+    <div class="cover-brand-name">رهسپار (Rahsepar)</div>
     <div class="cover-meta-card">
         <div class="cover-meta-row"><span>دانشگاه:</span><strong>دانشگاه شهید مدنی آذربایجان</strong></div>
         <div class="cover-meta-row"><span>دانشکده:</span><strong>فناوری اطلاعات و مهندسی کامپیوتر</strong></div>
@@ -262,7 +262,7 @@ def build_pdf():
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<title>طراحی و پیاده‌سازی سامانه تحت وب اجاره خودرو — رنتینو</title>
+<title>طراحی و پیاده‌سازی سامانه تحت وب اجاره خودرو — رهسپار</title>
 <link rel="stylesheet" href="{vazir_css}">
 <style>
 @page {{

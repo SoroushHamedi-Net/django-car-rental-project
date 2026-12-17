@@ -1,6 +1,6 @@
 # Asset Credits & Third-Party Attribution
 
-This document records the source, author, license, and local processing applied to all third-party photographs, frontend/backend libraries, and custom graphics bundled with **Rentino (رنتینو)**.
+This document records the source, author, license, and local processing applied to all third-party photographs, frontend/backend libraries, and custom graphics bundled with **Rahsepar (رهسپار)**.
 
 ## 1. Demonstration Vehicle Photographs (`static/demo_cars/`)
 
@@ -29,9 +29,9 @@ All 20 demonstration vehicle photographs come from Wikimedia Commons under permi
 | 19 | Lexus ES 350 | `static/demo_cars/lexus_es.webp` | [2022 Lexus ES 350 (GSZ10) 1X7A0296.jpg](https://commons.wikimedia.org/wiki/File:2022_Lexus_ES_350_(GSZ10)_1X7A0296.jpg) | Alexander Migl | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | Photo by Alexander Migl (CC BY-SA 4.0). Original Wikimedia Commons 2022 Lexus ES 350 (XZ10) photo; EXIF-stripped, oriented, center-cropped/resized to 800x450 WebP. |
 | 20 | Toyota GT86 | `static/demo_cars/toyota_gt86.webp` | [TOYOTA 86 (ZN6,ZC6) China.jpg](https://commons.wikimedia.org/wiki/File:TOYOTA_86_(ZN6,ZC6)_China.jpg) | Dinkun Chen | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0) | Photo by Dinkun Chen (CC BY-SA 4.0). Original Wikimedia Commons Toyota 86 (ZN6) photo; EXIF-stripped, oriented, center-cropped/resized to 800x450 WebP. |
 
-## 2. Original Rentino Brand Identity (`static/images/`)
+## 2. Original Rahsepar Brand Identity (`static/images/`)
 
-- `static/images/rentino-mark.svg`, `static/images/rentino-logo.svg`, `static/images/rentino-logo-dark.svg`, and `static/images/favicon.svg` were created specifically for the **Rentino (رنتینو)** university project.
+- `static/images/rahsepar-mark.svg`, `static/images/rahsepar-logo.svg`, `static/images/rahsepar-logo-dark.svg`, and `static/images/favicon.svg` were created specifically for the **Rahsepar (رهسپار)** university project.
 
 ## 3. Frontend Libraries & Fonts (`static/vendor/` & `scripts/`)
 

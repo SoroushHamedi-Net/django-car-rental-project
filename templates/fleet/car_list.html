@@ -270,16 +270,16 @@
 
         function formatTomanFa(num) {
             var formatted = Math.round(num).toLocaleString('en-US').replace(/,/g, '٬');
-            return window.RentinoJalali ? window.RentinoJalali.toPersianDigits(formatted) : formatted;
+            return window.RahseparJalali ? window.RahseparJalali.toPersianDigits(formatted) : formatted;
         }
 
         function toFa(val) {
-            return window.RentinoJalali ? window.RentinoJalali.toPersianDigits(val) : String(val);
+            return window.RahseparJalali ? window.RahseparJalali.toPersianDigits(val) : String(val);
         }
 
         function updatePriceLabel(val) {
             if (!priceLabel) return;
-            var asciiVal = window.RentinoJalali ? window.RentinoJalali.toAsciiDigits(val).replace(/[,٬]/g, '') : val;
+            var asciiVal = window.RahseparJalali ? window.RahseparJalali.toAsciiDigits(val).replace(/[,٬]/g, '') : val;
             var num = Number(asciiVal);
             if (!asciiVal || Number.isNaN(num) || num <= 0) {
                 priceLabel.textContent = 'همه قیمت‌ها';
@@ -392,15 +392,15 @@
 
         function parseToIso(val) {
             if (!val) return '';
-            if (window.RentinoJalali) {
-                return window.RentinoJalali.parseInputToIso(val);
+            if (window.RahseparJalali) {
+                return window.RahseparJalali.parseInputToIso(val);
             }
             return /^\d{4}-\d{2}-\d{2}$/.test(val) ? val : '';
         }
 
         function addDaysIso(isoStr, days) {
-            if (window.RentinoJalali) {
-                return window.RentinoJalali.addDaysIso(isoStr, days);
+            if (window.RahseparJalali) {
+                return window.RahseparJalali.addDaysIso(isoStr, days);
             }
             if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) return '';
             var parts = isoStr.split('-').map(Number);

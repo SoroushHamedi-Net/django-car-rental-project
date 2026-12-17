@@ -1,4 +1,4 @@
-# Database Backups — Rentino (پشتیبان‌های پایگاه‌داده رنتینو)
+# Database Backups — Rahsepar (پشتیبان‌های پایگاه‌داده رهسپار)
 
 This directory contains sanitized PostgreSQL SQL dumps (UTF-8, free of role-ownership `OWNER TO` statements and privilege grants) and Django JSON fixtures across the academic project phases. `phase2_postgres.sql`, `phase3_postgres.sql`, and `phase4_final_postgres.sql` were exported with `pg_dump --encoding=UTF8 --no-owner --no-privileges --clean --if-exists`; `phase1_postgres.sql` is a sanitized UTF-8 initial schema and metadata dump with ownership statements removed (without `--clean` `DROP` statements, intended for a fresh empty database).
 

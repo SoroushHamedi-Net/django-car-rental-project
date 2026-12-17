@@ -1138,7 +1138,7 @@
       "status": "SIMULATED",
       "event_key": "seed:demo:email:1",
       "subject": "تأیید قرارداد اجاره خودرو",
-      "message": "نمونه اعلان ایمیل تایید رزرو در محیط نمایشی رنتینو.",
+      "message": "نمونه اعلان ایمیل تایید رزرو در محیط نمایشی رهسپار.",
       "is_sent": false,
       "demo_seed_key": "demo:notif:email:1",
       "created_at": "2026-12-16T22:21:33.094Z"

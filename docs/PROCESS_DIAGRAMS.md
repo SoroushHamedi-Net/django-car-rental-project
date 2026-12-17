@@ -1,6 +1,6 @@
-# مستندات فرآیندهای کسب‌وکار سامانه اجاره خودرو رنتینو (Rentino)
+# مستندات فرآیندهای کسب‌وکار سامانه اجاره خودرو رهسپار (Rahsepar)
 
-این سند شرح و نمودار ۴ فرآیند اصلی سامانه رنتینو را مطابق **رفتار واقعی کد نهایی** (`rentals/quotes.py`، `rentals/services.py`، `rentals/models.py`، `rentals/views.py`، `fleet/models.py`، `core/jalali.py` و `core/notifications.py`) ارائه می‌دهد.
+این سند شرح و نمودار ۴ فرآیند اصلی سامانه رهسپار را مطابق **رفتار واقعی کد نهایی** (`rentals/quotes.py`، `rentals/services.py`، `rentals/models.py`، `rentals/views.py`، `fleet/models.py`، `core/jalali.py` و `core/notifications.py`) ارائه می‌دهد.
 
 > **نکته نمایشی:** صفحه تعاملی [docs/diagrams/present_diagrams.html](diagrams/present_diagrams.html) امکان بزرگ‌نمایی و مرور نسخه برداری و تصویری هر ۴ نمودار را بدون وابستگی به اینترنت فراهم می‌کند.
 

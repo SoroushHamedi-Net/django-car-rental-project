@@ -770,7 +770,7 @@ COPY public.auth_permission (id, name, content_type_id, codename) FROM stdin;
 --
 
 COPY public.core_notificationlog (id, channel, subject, message, is_sent, created_at, recipient_id, event_key, status, demo_seed_key) FROM stdin;
-1	EMAIL	تأیید قرارداد اجاره خودرو	نمونه اعلان ایمیل تایید رزرو در محیط نمایشی رنتینو.	f	2026-12-17 01:51:33.094798+03:30	3	seed:demo:email:1	SIMULATED	demo:notif:email:1
+1	EMAIL	تأیید قرارداد اجاره خودرو	نمونه اعلان ایمیل تایید رزرو در محیط نمایشی رهسپار.	f	2026-12-17 01:51:33.094798+03:30	3	seed:demo:email:1	SIMULATED	demo:notif:email:1
 2	SMS	شبیه‌سازی پیامک رزرو	نمونه ثبت پیامک شبیه‌سازی‌شده (بدون ارسال واقعی).	f	2026-12-17 01:51:33.096329+03:30	3	seed:demo:sms:1	SIMULATED	demo:notif:sms:1
 \.
 

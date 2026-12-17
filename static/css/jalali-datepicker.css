@@ -1,17 +1,17 @@
 /* Accessible RTL Local Jalali Datepicker Styles */
-.rentino-jdp-group .form-control {
+.rahsepar-jdp-group .form-control {
     border-top-left-radius: 0 !important;
     border-bottom-left-radius: 0 !important;
 }
 
-.rentino-jdp-btn {
+.rahsepar-jdp-btn {
     border-top-right-radius: 0 !important;
     border-bottom-right-radius: 0 !important;
     border-color: #CBD5E1;
     padding-inline: 0.6rem;
 }
 
-.rentino-jdp-popup {
+.rahsepar-jdp-popup {
     position: absolute;
     z-index: 1080;
     background: #FFFFFF;
@@ -22,7 +22,7 @@
     font-family: var(--bs-font-sans-serif);
 }
 
-.rentino-jdp-header {
+.rahsepar-jdp-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -30,13 +30,13 @@
     gap: 0.5rem;
 }
 
-.rentino-jdp-title {
+.rahsepar-jdp-title {
     font-weight: 700;
     font-size: 0.92rem;
     color: #0F2038;
 }
 
-.rentino-jdp-nav {
+.rahsepar-jdp-nav {
     width: 30px;
     height: 30px;
     border: 1px solid #E1E7EF;
@@ -49,14 +49,14 @@
     cursor: pointer;
 }
 
-.rentino-jdp-nav:hover,
-.rentino-jdp-nav:focus-visible {
+.rahsepar-jdp-nav:hover,
+.rahsepar-jdp-nav:focus-visible {
     background: #EFF6FF;
     border-color: #2563EB;
     color: #1D4ED8;
 }
 
-.rentino-jdp-weekdays {
+.rahsepar-jdp-weekdays {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
     text-align: center;
@@ -66,13 +66,13 @@
     margin-bottom: 0.35rem;
 }
 
-.rentino-jdp-grid {
+.rahsepar-jdp-grid {
     display: grid;
     grid-template-columns: repeat(7, 1fr);
     gap: 3px;
 }
 
-.rentino-jdp-day {
+.rahsepar-jdp-day {
     border: 1px solid transparent;
     border-radius: 8px;
     background: transparent;
@@ -83,31 +83,31 @@
     cursor: pointer;
 }
 
-.rentino-jdp-day:hover:not(:disabled),
-.rentino-jdp-day:focus-visible:not(:disabled) {
+.rahsepar-jdp-day:hover:not(:disabled),
+.rahsepar-jdp-day:focus-visible:not(:disabled) {
     background: #EFF6FF;
     border-color: #2563EB;
     color: #1D4ED8;
 }
 
-.rentino-jdp-day.is-today {
+.rahsepar-jdp-day.is-today {
     border-color: #93C5FD;
     font-weight: 700;
 }
 
-.rentino-jdp-day.is-selected {
+.rahsepar-jdp-day.is-selected {
     background: #2563EB;
     color: #FFFFFF !important;
     font-weight: 700;
 }
 
-.rentino-jdp-day.is-disabled {
+.rahsepar-jdp-day.is-disabled {
     color: #94A3B8;
     opacity: 0.45;
     cursor: not-allowed;
 }
 
-.rentino-jdp-footer {
+.rahsepar-jdp-footer {
     display: flex;
     justify-content: space-between;
     align-items: center;
