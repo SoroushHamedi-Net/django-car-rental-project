@@ -33,12 +33,15 @@ logs/*.log*
 .idea/
 *.swp
 
-scripts/*.min.js
-scripts/mermaid.min.js
-
 # NotebookLM Study Guides
 PHASE1_CODE_AND_EXPLANATION_FA.md
 
-# Agent master prompt
+# Agent & internal review artifacts
 antigravity_agent_master_prompt.md
+*-V2.md
+*-V3.md
+*-V4.md
+Rentino-Internal-V3/
+Rentino-Internal-V4/
+*.zip
 
